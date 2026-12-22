@@ -1,0 +1,259 @@
+// The Fixer - app shell. Screens not built yet show their name, one line and "Coming next".
+(function () {
+  'use strict';
+  var $app = document.getElementById('app');
+
+  // One line per screen, from the mockup's Orientation text.
+  var ONE = {
+    'Globals': ['⚙', 'Set your company, days, rates and unions once. Budget and contracts fill in from here.'],
+    'Budget': ['💵', 'Build the budget on the template. Upload the script and The Fixer suggests cast, extras and locations.'],
+    'Cash Flow: Summary': ['📈', 'Spread every budget line across the weeks. The Studio approves it.'],
+    'Cash Flow: Weekly': ['🗓', 'Each week, send your money request. Held lines must be fixed before it goes.'],
+    'Contracts': ['✍', 'Make, send and countersign every deal. Signed copies file themselves.'],
+    'Approvals': ['✅', 'Send lookbooks, locations and budget changes to the approvers and see their answers.'],
+    'Schedule': ['🎬', 'Strip board, DOOD, call sheets, Production Reports and the Calendar.'],
+    'Transactions': ['🧾', 'Log what you spend, add receipt photos and code each payment to a budget line.'],
+    'Inventory': ['📦', 'Request, pick up, check in and track studio props and wardrobe.'],
+    'Search': ['🔍', 'Find cast, crew, locations and vendors the studio has worked with.'],
+    'Reports': ['📘', 'Reports to download and step-by-step guides for every task.'],
+    'Wrap Checklist': ['📋', 'Everything to close the show, in order.'],
+    'Actualization': ['📊', 'Final costs against the budget, line by line, after wrap.'],
+    'Incentives': ['⭐', 'The tax-credit steps for this location, with the contacts.'],
+    'Permissions': ['🔐', 'Choose who on your team sees which screens and private fields.'],
+    'Help': ['❓', 'Ask anything in your own words. Answers cover only what you can open.']
+  };
+  var TOP = ['Home', 'Help', 'Permissions', 'Search'];
+  var GROUPS = [['GENERAL', ['Approvals', 'Contracts', 'Globals', 'Incentives', 'Inventory', 'Reports', 'Schedule']],
+    ['MONEY', ['Budget', 'Cash Flow: Summary', 'Cash Flow: Weekly', 'Transactions']],
+    ['WRAP', ['Actualization', 'Wrap Checklist']]];
+  var TOUR_ORDER = ['Globals', 'Budget', 'Cash Flow: Summary', 'Contracts', 'Approvals', 'Schedule', 'Cash Flow: Weekly', 'Transactions', 'Inventory', 'Search', 'Reports', 'Wrap Checklist', 'Actualization', 'Incentives', 'Permissions'];
+  var ICON = { Budget: 'budget', 'Cash Flow: Summary': 'cash', 'Cash Flow: Weekly': 'cash', Transactions: 'cash', Contracts: 'contract',
+    Schedule: 'camera', Permissions: 'people', Globals: 'globe', Reports: 'report', Actualization: 'report', Incentives: 'star',
+    Approvals: 'check', 'Wrap Checklist': 'check', Search: 'search', Inventory: 'box', Help: 'help' };
+  var SVG = {
+    budget: '<rect x="4" y="2" width="16" height="20" rx="2"></rect><rect x="7" y="5" width="10" height="4" rx="1"></rect><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"></path>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="3"></circle><path d="M6 10v4M18 10v4"></path>',
+    contract: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h5"></path>',
+    camera: '<rect x="2" y="7" width="14" height="10" rx="2"></rect><path d="M16 11l6-3v8l-6-3"></path>',
+    people: '<circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"></path>',
+    globe: '<circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"></path>',
+    report: '<path d="M3 3v18h18"></path><path d="M7 15v3M12 10v8M17 6v12"></path>',
+    star: '<path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7z"></path>',
+    check: '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 9l2 2 4-4M8 16h8"></path>',
+    search: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.5-4.5"></path>',
+    box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path>',
+    help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path>'
+  };
+
+  var S = { view: 'loading', email: '', msg: '', err: '', busy: false, data: null, screen: 'home', tab: 'start', menu: false, tour: null };
+
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function label(x) { return x === 'Reports' ? 'Reports | Guides' : x; }
+  function dateOf(iso) { if (!iso) return null; var p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function fmt(iso, long) {
+    var d = dateOf(iso); if (!d) return 'Not set yet';
+    return d.toLocaleDateString('en-US', long ? { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function days(a, b) { return Math.round((b - a) / 86400000); }
+
+  // Where the show is today, from its own dates.
+  function phase(show) {
+    var t = today(), ps = dateOf(show.prepStart), ss = dateOf(show.shootStart), se = dateOf(show.shootEnd), po = dateOf(show.postStart);
+    if (!ss) return { key: '', text: 'Dates not set yet' };
+    if (t < ps) { var n = days(t, ps); return { key: '', text: 'Prep starts in ' + n + ' day' + (n === 1 ? '' : 's') }; }
+    if (t < ss) return { key: 'prep', text: 'Prep · day ' + (days(ps, t) + 1) + ' of ' + days(ps, ss) };
+    if (!se || t <= se) return { key: 'shoot', text: 'Shoot · day ' + (days(ss, t) + 1) + (se ? ' of ' + (days(ss, se) + 1) : '') };
+    return { key: 'post', text: 'Post · day ' + (days(po, t) + 1) };
+  }
+
+  function tourSteps() {
+    var title = S.data ? S.data.show.title || 'your show' : 'your show';
+    return [['👋', 'Welcome to The Fixer', 'Everything for ' + title.toUpperCase() + ' lives here. This tour takes about two minutes.', 'home'],
+      ['☰', 'The left menu', 'Home, Help, Permissions and Search sit at the top. Your other screens are A to Z below.', 'home'],
+      ['🏠', 'Home', 'Home changes with the phase: Prep, Shoot, Post. What is due today is at the top.', 'home'],
+      ['❓', 'Help', ONE.Help[1], 'Help']]
+      .concat(TOUR_ORDER.map(function (x) { return [ONE[x][0], x === 'Reports' ? 'Reports and Guides' : x, ONE[x][1], x]; }))
+      .concat([['👁', 'Nothing goes out unseen', 'Every document is previewed before it is saved or sent.', 'home']]);
+  }
+
+  // ---------- rendering ----------
+  function render() {
+    if (S.view === 'loading') { $app.innerHTML = '<div class="loading">Loading…</div>'; return; }
+    if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
+    $app.innerHTML = shellHtml();
+    bindShell();
+  }
+
+  function signinHtml() {
+    var codeStep = S.view === 'code';
+    return '<div class="signin"><form id="sf" autocomplete="on">' +
+      '<div class="brand" style="padding:0">THE FIXER</div>' +
+      '<div class="head">Sign in</div>' +
+      (codeStep
+        ? '<div class="msg">' + esc(S.msg) + ' Check ' + esc(S.email) + '.</div>' +
+          '<label>6-digit code<input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required></label>' +
+          '<button class="bigbtn" type="submit"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Checking…' : 'Sign in') + '</button>' +
+          '<button class="linkbtn" type="button" id="again">Use a different email or send a new code</button>'
+        : '<div class="msg">Enter your email. We will send you a 6-digit code.</div>' +
+          '<label>Email<input id="email" type="email" autocomplete="email" inputmode="email" required value="' + esc(S.email) + '"></label>' +
+          '<button class="bigbtn" type="submit"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending…' : 'Send me a code') + '</button>') +
+      (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
+      '</form></div>';
+  }
+
+  function bindSignin() {
+    var f = document.getElementById('sf');
+    var first = document.getElementById(S.view === 'code' ? 'code' : 'email'); if (first) first.focus();
+    f.onsubmit = function (e) {
+      e.preventDefault(); if (S.busy) return;
+      S.err = ''; S.busy = true;
+      if (S.view === 'signin') {
+        S.email = document.getElementById('email').value.trim(); render();
+        FxApi.requestCode(S.email).then(function (r) {
+          S.busy = false;
+          if (r.ok) { S.view = 'code'; S.msg = r.message; } else S.err = r.error;
+          render();
+        });
+      } else {
+        var code = document.getElementById('code').value; render();
+        FxApi.verifyCode(S.email, code).then(function (r) {
+          S.busy = false;
+          if (r.ok) { S.view = 'loading'; render(); load(); } else { S.err = r.error; render(); }
+        });
+      }
+    };
+    var again = document.getElementById('again');
+    if (again) again.onclick = function () { S.view = 'signin'; S.err = ''; render(); };
+  }
+
+  function navHtml() {
+    var tk = S.tour == null ? -1 : S.tour;
+    var btn = function (x) {
+      var on = (x === 'Home' && S.screen === 'home') || S.screen === x;
+      return '<button class="nb' + (on ? ' on' : '') + '" data-go="' + esc(x === 'Home' ? 'home' : x) + '">' + esc(label(x)) + '</button>';
+    };
+    return '<nav class="menu' + (S.menu ? ' open' : '') + (tk === 1 ? ' orglow' : '') + '" id="menu">' +
+      '<div class="brand">THE FIXER</div>' +
+      '<div class="showname' + (tk === 0 ? ' orglow' : '') + '">' + esc((S.data.show.title || '').toUpperCase()) + '</div>' +
+      TOP.map(btn).join('') + '<div class="divider"></div>' +
+      GROUPS.map(function (g) { return '<div class="grp">' + g[0] + '</div>' + g[1].map(btn).join(''); }).join('') +
+      '</nav>';
+  }
+
+  function shellHtml() {
+    var d = S.data, ph = phase(d.show), scrName = S.screen === 'home' ? 'Home' : label(S.screen);
+    return '<div class="root">' +
+      '<div class="phbar"><button id="ham" aria-label="Menu">' + (S.menu ? '✕' : '☰') + '</button>' +
+      '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div></div>' +
+      navHtml() +
+      '<main>' +
+      '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
+      '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span><button class="pill" id="out">Sign out</button></span></div>' +
+      (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
+      '</main>' + tourHtml() + '</div>';
+  }
+
+  function homeHtml(ph) {
+    var tabs = [['start', 'Start here'], ['today', 'Today'], ['overview', 'Overview']];
+    var h = '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (S.tab === 'start') return h + startHtml();
+    if (S.tab === 'today') return h + '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span><button class="obtn" style="align-self:flex-start" data-tab="start">← Back to Start here</button></div>';
+    return h + overviewHtml(ph);
+  }
+
+  function startHtml() {
+    var d = S.data, done = d.progress || [], steps = d.steps;
+    var next = steps.findIndex(function (x) { return done.indexOf(x) < 0; });
+    var none = done.length === 0, left = steps.filter(function (x) { return done.indexOf(x) < 0; }).length;
+    return '<div class="col"><div class="hero"><div class="t"><span class="kick">START HERE</span>' +
+      '<span class="head">' + (none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
+      '<span class="sub">' + (none ? 'Do these in order. Each one fills in the next.' : 'Open any step again, or take the tour.') + '</span></div>' +
+      '<button class="bigbtn" id="tour">▶ Take the 2-minute tour</button></div>' +
+      '<span class="left">' + (left ? left + ' of ' + steps.length + ' to go' : '✓ All set up. Your to-dos are on Today. Come back here any time.') + '</span>' +
+      steps.map(function (x, n) {
+        var isDone = done.indexOf(x) >= 0, isNext = n === next;
+        return '<div class="step"><span class="mark' + (isDone ? ' done' : isNext ? ' next' : '') + '">' + (isDone ? '✓' : n + 1) + '</span>' +
+          '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + '</span><span class="d">' + esc(ONE[x][1]) + '</span></div>' +
+          '<button class="obtn" data-go="' + esc(x) + '">' + (isDone ? 'Open again' : isNext ? 'Start here →' : 'Open') + '</button></div>';
+      }).join('') + '</div>';
+  }
+
+  function overviewHtml(ph) {
+    var s = S.data.show;
+    var card = function (key, l, v, sub) { return '<div class="card' + (ph.key === key ? ' now' : '') + '"><span class="l">' + l + '</span><span class="v">' + esc(v) + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</div>'; };
+    return '<div class="ovhero"><span class="ovsmall">From the Production tab</span><strong>' + esc((s.title || 'Title not set yet').toUpperCase()) + '</strong></div>' +
+      '<div class="grid">' +
+      card('prep', 'PREP' + (ph.key === 'prep' ? ' · NOW' : ''), fmt(s.prepStart) + ' – ' + fmt(s.prepEnd), '42 days before the shoot') +
+      card('shoot', 'SHOOT' + (ph.key === 'shoot' ? ' · NOW' : ''), fmt(s.shootStart) + ' – ' + fmt(s.shootEnd), '') +
+      card('post', 'POST' + (ph.key === 'post' ? ' · NOW' : ''), s.postStart ? 'From ' + fmt(s.postStart) : 'Not set yet', '') +
+      card('-', 'LINE PRODUCER', s.lpName || 'Not filled in yet', s.lpName ? '' : 'Add it in Globals') +
+      '</div><p class="note">Information only. It fills in from the show file.</p>';
+  }
+
+  function screenHtml(x) {
+    return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
+      '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p><span class="soon">COMING NEXT</span>';
+  }
+
+  function tourHtml() {
+    if (S.tour == null) return '';
+    var st = tourSteps(), k = Math.min(S.tour, st.length - 1), c = st[k];
+    return '<div class="orcard orin' + (k % 2) + '" role="dialog" aria-label="Orientation">' +
+      '<div class="orhd"><span>🧭 ORIENTATION · ' + (k + 1) + ' of ' + st.length + '</span><button id="orx" aria-label="Close">✕</button></div>' +
+      '<div class="ortrack"><div style="width:' + Math.round((k + 1) / st.length * 100) + '%"></div></div>' +
+      '<div class="orbody"><span class="orico">' + c[0] + '</span><div style="display:flex;flex-direction:column;gap:4px"><span class="tt">' + esc(c[1]) + '</span><span class="tx">' + esc(c[2]) + '</span></div></div>' +
+      '<div class="ordots">' + st.map(function (_, n) { return '<button data-or="' + n + '" class="' + (n === k ? 'cur' : n < k ? 'past' : '') + '" aria-label="Step ' + (n + 1) + '"></button>'; }).join('') + '</div>' +
+      '<div class="ornav">' + (k > 0 ? '<button class="back" data-or="' + (k - 1) + '">← Back</button>' : '<span></span>') +
+      '<button class="next" id="ornext">' + (k === st.length - 1 ? 'Done ✓' : 'Next →') + '</button></div></div>';
+  }
+
+  // ---------- actions ----------
+  function go(x, fromHash) {
+    S.screen = x; S.menu = false;
+    if (x === 'home' && S.data) {} else if (S.data && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {
+      S.data.progress.push(x); FxApi.markStep(x);
+    }
+    var h = x === 'home' ? '' : '#' + encodeURIComponent(x);
+    if (!fromHash && location.hash !== h) history.pushState(null, '', h || location.pathname);
+    render(); window.scrollTo(0, 0);
+  }
+  function tourTo(n) {
+    var st = tourSteps(); S.tour = n; S.menu = n <= 1;
+    go(st[n][3], false); if (n <= 1) { S.menu = true; render(); }
+  }
+
+  function bindShell() {
+    $app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-go')); }; });
+    $app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute('data-tab'); render(); }; });
+    $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
+    var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
+    on('ham', function () { S.menu = !S.menu; render(); });
+    on('tour', function () { tourTo(0); });
+    on('orx', function () { S.tour = null; S.menu = false; render(); });
+    on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
+    on('out', function () { FxApi.signOut(); S.data = null; S.view = 'signin'; S.email = ''; render(); });
+  }
+
+  function fromHash() {
+    var x = decodeURIComponent(location.hash.slice(1));
+    return ONE[x] ? x : 'home';
+  }
+  window.addEventListener('popstate', function () { if (S.data) go(fromHash(), true); });
+
+  function load() {
+    FxApi.me().then(function (r) {
+      if (!r.ok) { S.view = 'signin'; S.err = r.signedOut ? '' : r.error; render(); return; }
+      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps };
+      var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
+      S.view = 'app'; S.screen = fromHash(); render();
+    });
+  }
+
+  // Splash is removed after it finishes (2.9 s).
+  setTimeout(function () { var s = document.getElementById('splash'); if (s) s.remove(); }, 3000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
+  window.FxApp = { state: S, render: render };
+})();
