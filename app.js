@@ -79,7 +79,7 @@
 
   // ---------- rendering ----------
   function render() {
-    if (S.view === 'loading') { $app.innerHTML = '<div class="loading">Loading…</div>'; return; }
+    if (S.view === 'loading') { $app.innerHTML = '<div class="loading" role="status"><div class="spin"></div><div>Loading your show…</div></div>'; return; }
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
     $app.innerHTML = shellHtml();
     bindShell();
@@ -262,7 +262,16 @@
 
   // Splash is removed after it finishes (2.9 s).
   setTimeout(function () { var s = document.getElementById('splash'); if (s) s.remove(); }, 3000);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) {
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.register('sw.js').then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); }).catch(function () {});
+    // A new version took over: reload once so the page is not left running old files (never while there are unsaved Globals).
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloaded) return;
+      if (window.FxGlobals && FxGlobals.dirty()) return;
+      reloaded = true; location.reload();
+    });
+  }
   if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
   window.addEventListener('beforeunload', function (e) { if (window.FxGlobals && FxGlobals.dirty()) { e.preventDefault(); e.returnValue = ''; } });
   window.FxApp = { state: S, render: render, leave: function (to) { go(to); } };

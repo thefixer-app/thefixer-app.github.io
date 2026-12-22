@@ -48,6 +48,7 @@
   function rateRow(r, cols) {
     return '<div class="rrow"><strong>' + esc(r.label) + '</strong>' + cols.map(function (c) {
       var k = 'rate:' + r.key + ':' + c[0];
+      if ((r.dash || []).indexOf(c[0]) >= 0) return '<label class="rc"><span class="rcap">' + c[1] + '</span><span class="rv dash" aria-label="Not used for ' + esc(r.label) + '">—</span></label>';
       var inp = G.d.canEdit ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="$" aria-label="' + esc(r.label + ' ' + c[1]) + '" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>';
       return '<label class="rc"><span class="rcap">' + c[1] + '</span>' + inp + '</label>';
     }).join('') + '</div>';
@@ -70,7 +71,9 @@
     if (i === 1) {
       var pick = d.canEdit ? '<div class="llcpick"><div id="llcList"></div><button class="glink" type="button" id="newLlc">' + (G.newLlc ? '✓ New LLC: fill in the fields below. It is saved in this show\'s file.' : 'Not in the list? Create a new LLC') + '</button></div>' : '';
       return '<h2>Your company</h2>' + field('llcName', 'LLC name', { after: pick, ph: 'Type 3 letters to find an LLC' }) +
-        '<div class="gg">' + field('llcManager', 'Manager name') + field('llcPhone', 'Phone') + field('llcEmail', 'Email') + field('llcAddress', 'Address') + field('llcState', 'State') + '</div>' +
+        '<div class="gg">' + field('llcAddress', 'Address') + field('llcState', 'State') + '</div>' +
+        '<div class="gdiv"></div>' + head('LINE PRODUCER') +
+        '<div class="gg">' + box('Line producer name · set by the Studio', G.vals.llcManager) + box('Line producer email · set by the Studio', G.vals.llcEmail) + field('llcPhone', 'Line producer phone') + '</div>' +
         (d.canEdit ? '<div class="gdiv"></div>' + head('LLC BANK INFORMATION') + '<div class="gg">' + field('bankName', 'Bank name') + field('bankBranch', 'Branch address') + sensField('routing', 'Routing number') + sensField('account', 'Account number') + sensField('ein', 'EIN') + '</div>' : '<p class="gp">Bank details are shown to the LP and the Studio only.</p>');
     }
     if (i === 2) {
@@ -81,9 +84,9 @@
         '<div class="gdiv"></div>' + head('WIRES COME FROM · SET BY THE STUDIO 🔒') + '<div class="gg">' + box('Bank', d.wires.bank) + box('Account', d.wires.account) + '</div><p class="gp small">Read only. The Studio sets this.</p>';
     }
     if (i === 3) {
-      var wl = G.vals.weekLen, sel = d.canEdit ? '<select data-k="weekLen"><option value=""' + (wl ? '' : ' selected') + '>' + NS + '</option><option value="5"' + (wl === '5' ? ' selected' : '') + '>5-day week</option><option value="6"' + (wl === '6' ? ' selected' : '') + '>6-day week</option></select>' : '<span class="rv">' + esc(wl ? wl + '-day week' : NS) + '</span>';
+      var wl = G.vals.weekLen, sel = d.canEdit ? '<select data-k="weekLen">' + (G.base.weekLen ? '' : '<option value=""' + (wl ? '' : ' selected') + '>' + NS + '</option>') + '<option value="5"' + (wl === '5' ? ' selected' : '') + '>5-day week</option><option value="6"' + (wl === '6' ? ' selected' : '') + '>6-day week</option></select>' : '<span class="rv">' + esc(wl ? wl + '-day week' : NS) + '</span>';
       var dayIn = function (k) { return d.canEdit ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="Days" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>'; };
-      return '<h2>Days</h2><div class="gsub"><div class="gg"><div class="gbox big"><div class="gl">Total production days</div>' + esc(show(d.days.total)) + '<span class="gnote">From the Schedule. To change it, contact the studio.</span></div>' +
+      return '<h2>Days</h2><div class="gsub"><div class="gg"><div class="gbox big"><div class="gl">Total production days</div>' + esc(show(d.days.total)) + '<div class="gnote">From the Schedule. To change it, contact the studio.</div></div>' +
         '<label class="gf">Production week' + sel + '</label></div>' +
         '<p class="gp">Paid days for the budget (how many days crew are paid for prep and wrap). Weeks work out by themselves.</p>' +
         '<div class="drow dhead"><span></span><span>DAYS</span><span>WEEKS</span></div>' +
@@ -105,7 +108,7 @@
     var rr = function (r) { return box(r.label, [r.prep, r.shoot, r.wrap !== undefined ? r.wrap : r.post, r.weekly].map(function (x) { return x === '' || x == null ? '—' : x; }).join(' / ')); };
     return '<h2>Review &amp; save</h2>' + (G.saved ? '<div class="gok">' + esc(G.saved) + '</div>' : '') +
       '<p class="gp">Everything you set, on one page. Click any section above to change it.</p>' +
-      head('YOUR COMPANY') + '<div class="gg">' + box('LLC', v.llcName) + box('Manager', v.llcManager) + box('Email', v.llcEmail) + box('Phone', v.llcPhone) + box('Address', v.llcAddress) + box('State', v.llcState) + '</div>' +
+      head('YOUR COMPANY') + '<div class="gg">' + box('LLC', v.llcName) + box('Line producer', v.llcManager) + box('Line producer email', v.llcEmail) + box('Line producer phone', v.llcPhone) + box('Address', v.llcAddress) + box('State', v.llcState) + '</div>' +
       head('PRODUCTION') + '<div class="gg">' + box('Production office', [v['office.addr'], v['office.phone']].filter(Boolean).join(' · ')) + box('Payroll company', [v['pay.name'], v['pay.contact'], v['pay.phone']].filter(Boolean).join(' · ')) + box('Incentive accountant', [v['acct.name'], v['acct.contact'], v['acct.phone']].filter(Boolean).join(' · ')) + '</div>' +
       head('DAYS &amp; UNIONS') + '<div class="gg">' + box('Week', v.weekLen ? v.weekLen + '-day' : '') + box('Total production days', d.days.total) + box('Prep days', v.prepDay) + box('Wrap days', v.wrapDay) + box('Unions', un.join(' · ')) + '</div>' +
       head('RATES') + '<div class="gg">' + d.crew.map(rr).join('') + d.cast.map(rr).join('') + '</div>';
@@ -120,7 +123,7 @@
   function nextDim() { return !!G && G.d.canEdit && G.step === 1 && (G.vals.llcName || '').trim() === ''; }
 
   function view() {
-    if (!G || (!G.d && !G.error)) return '<p class="lead">Loading…</p>';
+    if (!G || (!G.d && !G.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your Globals…</div></div>';
     if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + '</div><button class="bigbtn" id="gretry">Try again</button>';
     var pills = STEPS.map(function (s, i) { return '<button class="gpill' + (i === G.step ? ' on' : i < G.step ? ' past' : '') + '" data-gs="' + i + '">' + esc(s) + '</button>'; }).join('');
     return '<div class="gwrap"><div class="gpills">' + pills + '</div><div class="gcard" id="gcard">' +
@@ -182,7 +185,7 @@
   function llcPick(name) {
     FxApi.llcPick(name).then(function (r) {
       if (!r.ok || !r.llc) { G.error = (r && r.error) || 'That LLC could not be loaded.'; paint(); return; }
-      Object.keys(r.llc).forEach(function (k) { G.vals[k] = r.llc[k]; });
+      ['llcName', 'llcAddress', 'llcState'].forEach(function (k) { if (r.llc[k] !== undefined) G.vals[k] = r.llc[k]; });   // never phone or email
       G.saved = ''; G.error = ''; paint();
     });
   }

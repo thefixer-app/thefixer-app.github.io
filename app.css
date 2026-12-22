@@ -114,7 +114,7 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
 .signin .msg{font-size:15px;opacity:.9}
 .signin .err{font-size:15px;color:#ffb4bd;font-weight:700}
 .linkbtn{border:0;background:transparent;color:var(--acc);text-decoration:underline;font-weight:700;align-self:flex-start;padding:0}
-.loading{min-height:100vh;display:flex;align-items:center;justify-content:center;opacity:.7}
+.loading{min-height:100vh;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;font-size:18px}
 
 /* Phone */
 @media (max-width:700px){
@@ -193,3 +193,11 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
   .rcap{display:block}
   .gtr{grid-template-columns:1fr 1fr}.gtr span:nth-child(3){grid-column:1 / -1;opacity:.8}
 }
+
+/* Change 630: loading with movement, dashes, notes on their own line */
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid rgba(255,255,255,.2);border-top-color:var(--acc);animation:fxspin .9s linear infinite}
+@keyframes fxspin{to{transform:rotate(360deg)}}
+.loadbox{display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;padding:70px 20px;font-size:18px;background:var(--card);border-radius:20px}
+.gnote{display:block}
+.rv.dash{opacity:.5}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.5s}}
