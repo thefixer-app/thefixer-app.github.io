@@ -2,7 +2,7 @@
 var FxApi = (function () {
   var URL = 'https://script.google.com/macros/s/AKfycbwoLmxKjMK6-ifKpAFiQcSsVk5b9L0Mm57lc7w4dID-h3IOpaANfHmjwNlDPqq0Y3Ff/exec';
   var KEY = 'fx_token';
-  var APP = 'fx-shell-v5';
+  var APP = String(window.FXV || '0');   // the version in index.html (the only place it is written)
   function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); home.clear(); } } catch (e) {} }
 
@@ -55,6 +55,17 @@ var FxApi = (function () {
     var c = {}; try { c = ctxFn ? ctxFn() || {} : {}; } catch (e) {}
     return { screen: c.screen || '', step: c.step || '', v: APP, device: (typeof navigator !== 'undefined' ? navigator.userAgent : '').slice(0, 160), online: online(), actions: trail.slice() };
   }
+  // ---- a newer version? Every answer carries the back end's version. If it is newer than this page, make sure the new page is really there, then tell the app. ----
+  var newFn = null, newSeen = '', newAt = 0;
+  function checkNew(force) {
+    if (newSeen || (!force && Date.now() - newAt < 60000)) return Promise.resolve(newSeen);
+    newAt = Date.now();
+    return fetch('index.html?check=' + newAt, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = /FXV = '(\d+)'/.exec(t);
+      if (m && Number(m[1]) > Number(APP)) { newSeen = m[1]; if (newFn) newFn(newSeen); }
+      return newSeen;
+    }, function () { return ''; }).catch(function () { return ''; });
+  }
   function call(action, data) {
     var body = Object.assign({ action: action, token: token(), ctx: context() }, data || {});
     if (support) body.support = { show: support.show, as: support.as };
@@ -64,6 +75,7 @@ var FxApi = (function () {
       .then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail)
       .then(function (r) {
         if (r && r.signedOut) setToken('');
+        if (r && r.v && Number(r.v) > Number(APP)) checkNew();
         var ms = Date.now() - t0;
         if (!quiet && token()) {
           if (ms > 8000 && r && r.ok !== false) report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
@@ -88,6 +100,8 @@ var FxApi = (function () {
   return {
     hasToken: function () { return !!token(); },
     version: APP,
+    onNewVersion: function (fn) { newFn = fn; if (newSeen) fn(newSeen); },
+    checkNew: checkNew,
     mark: mark,
     setContext: function (fn) { ctxFn = fn; },
     setSupport: function (s) { support = s ? { show: s.show, as: s.as } : null; mem = {}; },

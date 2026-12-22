@@ -10,7 +10,7 @@
     'Cash Flow: Summary': ['📈', 'Spread every budget line across the weeks. The Studio approves it.'],
     'Cash Flow: Weekly': ['🗓', 'Each week, send your money request. Held lines must be fixed before it goes.'],
     'Contracts': ['✍', 'Make, send and countersign every deal. Signed copies file themselves.'],
-    'Approvals': ['✅', 'Send lookbooks, locations and budget changes to the approvers and see their answers.'],
+    'Approvals': ['✅', 'Get cast, wardrobe, makeup & hair, lookbooks, locations and breakage approved, and see each answer.'],
     'Schedule': ['🎬', 'Strip board, DOOD, call sheets, Production Reports and the Calendar.'],
     'Transactions': ['🧾', 'Log what you spend, add receipt photos and code each payment to a budget line.'],
     'Inventory': ['📦', 'Request, pick up, check in and track studio props and wardrobe.'],
@@ -23,6 +23,7 @@
     'Help': ['❓', 'Ask anything in your own words. Answers cover only what you can open.'],
     'Support': ['🛟', 'Open any show to help, without asking anyone for a screen grab.']
   };
+  var APPROVE = ['Cast', 'Wardrobe', 'Makeup & Hair', 'Lookbooks', 'Locations', 'Breakage (anything over the approved budget)'];
   var TOP = ['Home', 'Help', 'Permissions', 'Search'];
   function isStudio() { return !!(S.data && S.data.realRole === 'Studio'); }
   function topList() { return isStudio() ? TOP.concat(['Support']) : TOP; }
@@ -218,7 +219,8 @@
     if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
     return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
       '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
-      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">The Studio can open your show to help you.</span><span class="sub">If something looks wrong, press <b>Something\'s wrong</b> at the bottom of any screen. The Studio gets the details, so you never need to send a screen grab.</span></div>' : '') + '<span class="soon">COMING NEXT</span>';
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">The Studio can open your show to help you.</span><span class="sub">If something looks wrong, press <b>Something\'s wrong</b> at the bottom of any screen. The Studio gets the details, so you never need to send a screen grab.</span></div><div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+      (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
   function tourHtml() {
@@ -363,21 +365,36 @@
     });
   }
 
+  // ---------- a new version while the page is open: say so, but never while something is unsaved ----------
+  function unsaved() { return [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
+  var newV = '';
+  function newBar() {
+    var b = document.getElementById('newver'), show = !!newV && !unsaved();
+    if (show && !b) {
+      b = document.createElement('div'); b.id = 'newver'; b.className = 'newver'; b.setAttribute('role', 'status');
+      b.innerHTML = '<span>A new version is ready.</span><button type="button">Refresh</button>';
+      b.querySelector('button').onclick = function () { if (!unsaved()) location.reload(); };
+      document.body.appendChild(b);
+    } else if (!show && b) b.remove();
+  }
+  FxApi.onNewVersion(function (v) { newV = v; newBar(); setInterval(newBar, 1000); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) FxApi.checkNew(); });
+
   // Splash is removed after it finishes (2.9 s).
   setTimeout(function () { var s = document.getElementById('splash'); if (s) s.remove(); }, 3000);
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.register('sw.js').then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); }).catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=' + FxApi.version).then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); }).catch(function () {});
     // A new version took over: reload once so the page is not left running old files (never while there are unsaved Globals).
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadController || reloaded) return;
-      if (window.FxGlobals && FxGlobals.dirty()) return;
+      if (unsaved()) return;                    // the notice below asks for a refresh once everything is saved
       reloaded = true; location.reload();
     });
   }
   // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
   if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
-  window.addEventListener('beforeunload', function (e) { if (window.FxGlobals && (FxGlobals.dirty() || (FxGlobals.busy && FxGlobals.busy()))) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   // The Something's wrong button hides while a window (or the tour card) is open; its own error lines keep their link.
   try { new MutationObserver(function () { document.body.classList.toggle('winopen', !!document.querySelector('.gmodal, .orcard')); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   window.FxApp = { state: S, render: render, reload: function () { load(); }, leave: function (to) { go(to); } };
