@@ -266,6 +266,7 @@ main{padding-bottom:104px}
 .bpill{border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;justify-self:start;white-space:nowrap}.bpill.inc{color:#3ddc84;border-color:rgba(61,220,132,.45)}
 .bdash{opacity:.5}
 .bticks{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:rgba(0,0,0,.18)}.btick{display:inline-flex;gap:6px;align-items:center;cursor:pointer}.btick.on{color:#4fe3ff;font-weight:700}.btick em{font-style:normal;opacity:.75}
+.brm{margin-left:8px;border:0;background:none;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;color:inherit;opacity:.75}
 .badd{display:flex;gap:10px;align-items:center;padding:7px 14px}
 .bfrh{font-size:11px;font-weight:700;opacity:.8}.bctot{background:rgba(255,200,87,.1);font-weight:700}
 .bsp{height:14px}.brec .bname{grid-column:1 / 3}.brec.big{font-size:17px;font-weight:700;background:rgba(79,227,255,.12)}.brec.inc{color:#3ddc84}

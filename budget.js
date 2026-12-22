@@ -57,7 +57,7 @@
   }
   function model(d) { return { tabs: d.tabs, fr: d.g.fr, top: d.top, cont: d.cont, fx: d.g.fx }; }
   function calc() { B.c = M.compute(model(B.d)); }
-  var AGAIN = [4000, 8000, 15000, 30000];
+  var AGAIN = [4000, 8000, 15000, 30000, 60000];
   function check(wait) {                                 // the page's maths against the sheet's own numbers
     B.c0 = M.compute(model(B.srv)); B.bad = M.compare(model(B.srv), B.c0);
     if (!B.bad.length) { if (B.settle) B.savedNote = 'Totals match the sheet.'; B.settle = 0; B.badSig = ''; return; }
@@ -102,7 +102,7 @@
         if (w.l) { cat.total = w; return; }
         if (/^f\d$/.test(w.k || '')) { cat.fr.push(w); return; }
         if (/^\d{4}$/.test(w.c) && /99$/.test(w.c)) { if (w.k && (w.a !== undefined && w.h)) cat.fr.push(w); return; }
-        if (!g || /^\d{4}$/.test(w.c) || w.c.slice(0, 4) !== g.code) { g = { id: t + ':' + w.r, t: t, r: w.r, code: w.c.slice(0, 4), name: w.d, head: w, all: [], lines: [], tot: [] }; cat.groups.push(g); B.groups[g.id] = g; }
+        if (!g || /^\d{4}$/.test(w.c) || w.c.slice(0, 4) !== g.code) { g = { id: t + ':' + w.r, t: t, r: w.r, code: w.c.slice(0, 4), name: w.d, cat: cat.code, head: w, all: [], lines: [], tot: [] }; cat.groups.push(g); B.groups[g.id] = g; }
         g.all.push(w); if (w.k) g.lines.push(w); if (w.h) g.tot.push(w);
       });
     });
@@ -137,7 +137,7 @@
   function lineHtml(t, w, g, tier) {
     var ed = editable() ? w.e || 0 : 0, id = t + '|' + w.r + '|', b = !/^\d{4}(-\d{2})?$/.test(w.c);
     return '<div class="brow bline' + (w.s === 'OV' ? ' bov' : '') + '" data-row="' + t + '|' + w.r + '"><span class="bcode">' + esc(w.c) + '</span>' +
-      '<span class="bdesc">' + (ed & 16 ? '<input class="bin" data-e="' + id + 'desc" value="' + esc(w.d) + '" maxlength="120" aria-label="Description">' : esc(String(w.d || '').trim())) + (w.s === 'OV' ? '<i class="btag">Set by the Studio</i>' : b ? '<i class="btag">Breakage</i>' : '') + '</span>' +
+      '<span class="bdesc">' + (ed & 16 ? '<input class="bin" data-e="' + id + 'desc" value="' + esc(w.d) + '" maxlength="120" aria-label="Description">' : esc(String(w.d || '').trim())) + (w.s === 'OV' ? '<i class="btag">Set by the Studio</i>' : b ? '<i class="btag">Breakage</i>' : '') + (w.ad && editable() && !w.G ? '<button type="button" class="brm" data-rm="' + t + '|' + w.r + '" title="Remove this added line">Remove</button>' : '') + '</span>' +
       '<span>' + esc(w.p || '') + '</span><span class="bcell">' + amountCell(t, w, ed) + '</span>' +
       '<span>' + (ed & 2 ? '<select class="bin" data-e="' + id + 'unit" aria-label="Unit">' + opts((UNITS.indexOf(w.u || '') < 0 ? [[w.u || '', w.u || '—']] : []).concat(UNITS.map(function (u) { return [u, u]; })), w.u || '') + '</select>' : esc(w.u || '')) + '</span>' +
       '<span>' + (ed & 4 ? '<input class="bin" inputmode="decimal" data-e="' + id + 'x" value="' + esc(w.x === undefined ? '' : w.x) + '" aria-label="X">' : esc(w.x === undefined ? '' : w.x)) + '</span>' +
@@ -152,6 +152,7 @@
       return '<label class="btick' + (on || some ? ' on' : '') + '"><input type="checkbox" data-t="' + g.id + '|' + (k === 't' ? 'f' : 'i') + o.i + '"' + (on ? ' checked' : '') + (some ? ' data-some="1"' : '') + (ed ? '' : ' disabled') + '> ' + esc(o.n || 'Fringe ' + (o.i + 1)) + ' <em>' + pct(o.p) + '</em>' + (some ? ' <em>(some lines)</em>' : '') + '</label>';
     }).join('') + '</div>';
   }
+  function addBtn(t, cat, under, name) { return '<div class="badd' + (under ? '' : ' bcadd') + '"><button type="button" class="gback" data-add="' + t + '|' + cat + '|' + under + '">+ Add a line to ' + esc(String(name || '').trim()) + '</button></div>'; }
   function groupHtml(g) {
     var op = !!B.open['g' + g.id], h = '', id = g.t + ':' + g.r, tier = tierOf(g), hasF = marks(g, 't').rows.length, hasI = marks(g, 'i').rows.length;
     var tierable = editable() && g.lines.some(function (w) { return w.e & 8 && phaseKey(w.p) && (w.u === 'Daily' || w.u === 'Weekly'); });
@@ -162,14 +163,14 @@
       (hasI ? '<button type="button" class="bpill inc" data-o="i' + g.id + '" data-n="gi:' + id + '">' + esc(incText(g)) + '</button>' : '<span class="bdash">—</span>') + '</div>';
     if (B.open['f' + g.id] && hasF) h += tickList(g, 't');
     if (B.open['i' + g.id] && hasI) h += tickList(g, 'i');
-    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() ? '<div class="badd"><button type="button" class="gback" disabled>+ Add a line to ' + esc(String(g.name || '').trim()) + '</button>' + NEXT + '</div>' : '');
+    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() && !g.head.k && g.lines.length ? addBtn(g.t, g.cat, g.code, g.name) : '');
     return h;
   }
   function catHtml(c) {
     var op = !!B.open['c' + c.code], fo = !!B.open['x' + c.code];
     var h = '<div class="brow bcat"><span class="bcode">' + esc(c.code) + '</span><button type="button" class="bname" data-o="c' + c.code + '" aria-expanded="' + op + '">' + tri(op) + esc(c.name) + '</button><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
     if (!op) return h;
-    h += c.groups.map(groupHtml).join('');
+    h += c.groups.map(groupHtml).join('') + (editable() ? addBtn(c.t, c.code, '', c.code + ' ' + c.name) : '');
     if (c.fr.length) {
       h += '<div class="brow bfr"><span class="bcode">' + c.code.slice(0, 2) + '99</span><button type="button" class="bname" data-o="x' + c.code + '" aria-expanded="' + fo + '">' + tri(fo) + 'Fringes · from the ticked boxes</button><span class="bgap"></span>' + '<span class="bn bt" data-fr="' + c.t + '|' + c.code + '">' + esc(frTotal(c)) + '</span><span></span><span></span><span></span></div>';
       if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
@@ -227,7 +228,30 @@
     return '<span class="gstat"></span>';
   }
   function barHtml() { return '<div class="gbar">' + (B.err ? '<div class="gerr" role="alert">' + esc(B.err) + '</div>' : '') + statusHtml() + (B.d.canEdit && !phone() ? '<button type="button" class="gsave" id="bSave"' + (dirty() ? '' : ' disabled') + '>' + (busy() && dirty() ? 'Save next' : 'Save budget') + '</button>' : '') + '</div>'; }
+  // ---- "+ Add a line" and taking an added line away (Change 641). The line goes into the budget and the cash flow together, or not at all. ----
+  function lineHtmlBox() {
+    var q = B.line, add = q.a === 'add';
+    return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="' + (add ? 'Add a line' : 'Remove this line') + '"><strong>' + (add ? 'Add a line to ' + esc(q.name) : 'Remove ' + esc(q.code) + ' ' + esc(q.name) + '?') + '</strong>' +
+      (add ? '<p>It gets the next free number. It is added to the budget and to the cash flow at the same time.</p><label class="gf">What is it for?<input id="lnName" maxlength="120" autocomplete="off" value="' + esc(q.desc || '') + '"' + (q.busy ? ' disabled' : '') + '></label>' : '<p>It is taken out of the budget and the cash flow. This only works while it holds no money.</p>') +
+      (q.err ? '<div class="gerr" role="alert">' + esc(q.err) + '</div>' : '') + '<div class="gdbtn">' + (q.busy ? '<span class="gstat run" role="status">' + (add ? 'Adding the line and checking every amount' : 'Removing the line and checking every amount') + '… This takes about a minute. Keep this page open.</span>' : '<button type="button" class="gsave" id="lnGo">' + (add ? 'Add the line' : 'Remove it') + '</button><button type="button" class="gback" id="lnNo">Cancel</button>') + '</div></div></div>';
+  }
+  function lineGo() {
+    var q = B.line, mine = B, add = q.a === 'add'; if (!q || q.busy) return;
+    if (add) { q.desc = document.getElementById('lnName').value.trim(); if (!q.desc) { q.err = 'Write a name for the new line first.'; paint(); return; } }
+    q.busy = true; q.err = ''; paint();
+    (add ? FxApi.addLine(q.t, q.cat, q.under, q.desc) : FxApi.removeLine(q.t, q.code)).then(function (r) {
+      FxApi.pre.forget('budget'); if (B !== mine) return;
+      if (!r || !r.ok) { q.busy = false; q.err = r && r._net ? 'No answer came back, so it is not certain that this worked. Reload the budget and look before you try again.' : (r && r.error) || 'That did not work.'; paint(); return; }
+      return FxApi.budgetGet().then(function (d) {
+        if (B !== mine) return; B.line = null;
+        if (!d || !d.ok) { B.fail = 'The line was ' + (add ? 'added' : 'removed') + ', but the budget could not be loaded again.'; B.conflict = true; paint(); return; }
+        var at = add ? r.row : q.r, o = {}; Object.keys(B.open).forEach(function (k) { var m = /^([gfi])(\d):(\d+)$/.exec(k), n = m && +m[3]; o[m && +m[2] === q.t && n >= at ? m[1] + m[2] + ':' + (n + (add ? 1 : -1)) : k] = B.open[k]; }); B.open = o; B.tier = {};
+        FxApi.pre.put('budget', d); take(d, true); B.savedAt = new Date(); B.savedNote = r.code + (add ? ' was added.' : ' was removed.'); paint();
+      });
+    });
+  }
   function modal() {
+    if (B.line) return lineHtmlBox();
     if (!B.leave) return '';
     return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="' + (B.leaveBusy ? 'A save is still running' : 'Save your budget first?') + '">' + (B.leaveBusy ? '<strong>A save is still running</strong><p>Your changes are being saved right now. If you leave before it finishes, it may not be saved.</p><div class="gdbtn"><button id="lvWait" class="gsave">Wait for it</button><button id="lvGo" class="gback">Leave anyway</button></div>'
       : '<strong>Save your budget first?</strong><p>You changed the budget but have not saved.</p><div class="gdbtn"><button id="lvSave" class="gsave">Save and go</button><button id="lvDrop" class="gback">Don\'t save</button><button id="lvStay" class="gback">Stay here</button></div>') + '</div></div>';
@@ -285,6 +309,12 @@
     var a = function (x) { return el.getAttribute(x); }, q;
     if (a('data-o')) { B.open[a('data-o')] = !B.open[a('data-o')]; paint(); return; }
     if (a('data-unlock')) { var mu = B; var gl = FxApi.pre.get('globals'), lk = gl && gl.v && gl.v.locks; FxUnlock.open('budget', { budget: true, contracts: !!(lk && lk.contracts), out: lk ? lk.out : 0 }, function () { if (B === mu) { B.d = null; B.srv = null; paint(); refreshAll(mu); } }); return; }
+    if ((q = a('data-add')) || a('data-rm')) {
+      if (dirty() || busy()) { B.err = 'Save your changes first. Then add or remove a line.'; bar(); return; }
+      if (q) { q = q.split('|'); var ag = B.cats[+q[0]].filter(function (c) { return c.code === q[1]; })[0], gg = q[2] && ag.groups.filter(function (x) { return x.code === q[2]; })[0]; B.line = { a: 'add', t: +q[0], cat: q[1], under: q[2], name: String((gg || ag).name || '').trim() }; }
+      else { q = a('data-rm').split('|'); var rw = find(B.d, +q[0], +q[1]); B.line = { a: 'rm', t: +q[0], r: +q[1], code: rw.c, name: String(rw.d || '').trim() }; }
+      B.err = ''; paint(); var li = document.getElementById('lnName'); if (li) li.focus(); return;
+    }
     if (a('data-bt')) { B.tab = a('data-bt'); paint(); return; }
     if (a('data-bs')) { B.step = +a('data-bs'); paint(); return; }
     if ((q = a('data-cm'))) {                          // % <-> $: the same money, written the other way
@@ -296,6 +326,8 @@
     if ((q = a('data-own'))) { q = q.split('|'); var w = find(B.d, +q[0], +q[1]); if (q[2] === 'amt' && w.k === 'N') { B.err = 'This line only works with a Globals choice. Pick one from the ▾ list.'; bar(); return; } set(+q[0], +q[1], q[2], M.value(part(get(w, q[2])).v)); redrawRow(+q[0], +q[1]); var i = host.querySelector('input[data-e="' + q.join('|') + '"]'); if (i) { i.focus(); i.select(); } return; }
     if ((q = a('data-use'))) { q = q.split('|'); var w2 = find(B.d, +q[0], +q[1]), g = Object.keys(B.groups).map(function (k) { return B.groups[k]; }).filter(function (x) { return x.lines.indexOf(w2) >= 0; })[0]; set(+q[0], +q[1], q[2], q[2] === 'amt' ? dayFor(w2) : rateFor(w2, tierOf(g))); redrawRow(+q[0], +q[1]); return; }
     switch (el.id) {
+      case 'lnGo': lineGo(); break;
+      case 'lnNo': B.line = null; paint(); break;
       case 'bOpen': SECS.forEach(function (_, i) { B.open['s' + i] = true; B.cats[i].forEach(function (c) { B.open['c' + c.code] = B.open['x' + c.code] = true; c.groups.forEach(function (x) { B.open['g' + x.id] = true; }); }); }); paint(); break;
       case 'bClose': B.open = {}; paint(); break;
       case 'bSave': case 'bTry': save(); break;
