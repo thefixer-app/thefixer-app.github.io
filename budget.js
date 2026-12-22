@@ -26,7 +26,7 @@
   function dayFor(w) {                              // the Globals days this line would follow ('' when there is no such choice)
     var ph = phaseKey(w.p), un = w.u === 'Daily' ? 'day' : w.u === 'Weekly' ? 'week' : ''; if (!ph || !un || w.k === 'C') return '';
     var l = B.d.g.days.filter(function (x) { return part(x) && part(x).n.toLowerCase() === ph + ' ' + un; })[0] || '';
-    return l && !/\d\.\d+$/.test(l) ? l : '';       // part of a week cannot be read by the sheet
+    return l && (w.k === 'A' || !/\d\.\d+$/.test(l)) ? l : '';       // part of a week cannot be read by an older show file
   }
   function rateFor(w, tier) {
     if (!tier || (w.u !== 'Daily' && w.u !== 'Weekly')) return '';
@@ -131,7 +131,7 @@
   }
   function pick(t, w, f, wide) {                    // the list of Globals choices
     var L = f === 'amt' ? B.d.g.days.map(function (l) { return [l, part(l).n + ' · ' + dayText(l)]; }) : B.d.g.rates.map(function (l) { return [l, screenName(part(l).n) + ' · ' + part(l).v]; });
-    L = L.filter(function (o) { return f !== 'amt' || !/\d\.\d+$/.test(o[0]); });
+    L = L.filter(function (o) { return f !== 'amt' || w.k === 'A' || !/\d\.\d+$/.test(o[0]); });
     return '<span class="bpick' + (wide ? ' wide' : '') + '" title="Choose from Globals">' + (wide ? '🌐 Choose' : '▾') + '<select data-e="' + t + '|' + w.r + '|' + f + '" aria-label="Choose from Globals">' + opts([['', 'Choose from Globals']].concat(L), get(w, f)) + '</select></span>';
   }
   function lineHtml(t, w, g, tier) {
@@ -260,8 +260,8 @@
     var s = String(raw).replace(/[$,\s]/g, ''); if (s === '') return { v: '' };
     if (part(raw)) return { v: raw };
     var v = Number(s); if (!isFinite(v) || v < 0) return { e: (f === 'amt' ? 'Amount' : f === 'x' ? 'X' : 'Rate') + ' must be a number.' };
-    if (f === 'amt' && w.k !== 'C' && Math.floor(v) !== v) return { e: 'Amount must be a whole number. Put the part in X instead (for half, X = 0.5).' };
-    if (f === 'amt' && w.k !== 'C' && v >= 1000 && /#,##0/.test(w.cf || '')) return { e: 'Amount must be under 1,000 on this line. Use X for more.' };
+    if (f === 'amt' && w.k !== 'C' && w.k !== 'A' && Math.floor(v) !== v) return { e: 'Amount must be a whole number. Put the part in X instead (for half, X = 0.5).' };
+    if (f === 'amt' && w.k !== 'C' && w.k !== 'A' && v >= 1000 && /#,##0/.test(w.cf || '')) return { e: 'Amount must be under 1,000 on this line. Use X for more.' };
     return { v: f === 'amt' && typeof w.a === 'string' && !part(w.a) ? s : v };
   }
   function onType(e) {

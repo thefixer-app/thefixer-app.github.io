@@ -16,13 +16,15 @@ var FxBudgetMath = (function () {
   }
   function value(s) { var t = String(s).trim(); return t === '' ? 0 : /^-?\$?[\d,]*\.?\d+$|^-?\$?[\d,]+\.$/.test(t) ? Number(t.replace(/[$,]/g, '')) : NaN; }
   // how the sheet reads AMOUNT. kind L: the last run of digits of the shown text. kind N (strict): only text, a plain number is an error and the line counts $0. kind C: the plain number.
+  // kind A (new shows, Change 640): a typed number as it is; of a Globals choice the number at its end, decimals too.
   function amount(row) {
     var v = row.a, t, m;
+    if (row.k === 'A') { if (typeof v === 'number') return v; t = String(v == null ? '' : v).replace(/,/g, ''); m = /\d*\.?\d+$/.exec(t); return m ? Number(m[0]) : value(v || ''); }
     if (row.k === 'N') { if (typeof v === 'number' || v === '' || v == null) return NaN; m = /\d+$/.exec(v); return m ? Number(m[0]) : NaN; }
     if (row.k === 'C') return typeof v === 'number' ? v : value(v || '');
     t = text(v, row.cf); m = /\d+$/.exec(t); return m ? Number(m[0]) : value(typeof v === 'number' ? v : t);
   }
-  function rate(row) { var t = text(row.f, row.ff).replace(/,/g, ''), m = /\$([\d.]+)/.exec(t); return m ? value(m[1]) : value(t); }
+  function rate(row) { if (row.k === 'A' && typeof row.f === 'number') return row.f; var t = text(row.f, row.ff).replace(/,/g, ''), m = /\$([\d.]+)/.exec(t); return m ? value(m[1]) : value(t); }
   function line(row, mode) {
     if (row.w && mode && mode !== 'Both' && (mode === 'LP') === (row.s === 'OV')) return 0;      // the sheet's LP / Overview view hides this line
     var x = row.x === '' || row.x == null ? 0 : Number(row.x), n = amount(row) * x * rate(row);
