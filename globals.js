@@ -55,6 +55,65 @@
   }
   function rateHead(cols) { return '<div class="rrow rhead"><span></span>' + cols.map(function (c) { return '<span>' + c[1] + '</span>'; }).join('') + '</div>'; }
 
+  // ---- location picker (Change 631) ----
+  function locField(o) {
+    var d = G.d;
+    if (!d.canEdit || !d.locations || !d.locations.length) return box('Location', o.location ? friendly(o.location) : '');
+    var inList = d.locations.some(function (x) { return x.value === o.location; });
+    var opts = (o.location ? '' : '<option value="" selected>' + NS + '</option>') + (o.location && !inList ? '<option value="' + esc(o.location) + '" selected>' + esc(o.location) + '</option>' : '') +
+      d.locations.map(function (x) { return '<option value="' + esc(x.value) + '"' + (x.value === o.location ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('');
+    return '<label class="gf">Location<select id="locSel"' + (G.loc ? ' disabled' : '') + '>' + opts + '</select><span class="gnote">Pick where the show shoots. You see what changes before anything is saved.</span></label>';
+  }
+  function friendly(v) { var x = ((G.d && G.d.locations) || []).filter(function (l) { return l.value === v; })[0]; return x ? x.label : v; }
+  function locRow(l, a, b) { return '<div class="lrow"><span>' + esc(l) + '</span><span class="lold">' + esc(show(a)) + '</span><span class="larr">→</span><strong>' + esc(show(b)) + '</strong></div>'; }
+  function fringeText(f) { return f && f.length ? f.map(function (x) { return x.label + ' ' + x.pct; }).join(' · ') : ''; }
+  function locModal() {
+    var L = G.loc; if (!L) return '';
+    if (L.busy) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Checking what would change…</div></div></div></div>';
+    if (L.saving) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Saving the location. The sheet is working out the currency, rate and fringes. This can take a few seconds…</div></div></div></div>';
+    var p = L.preview;
+    if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
+    if (!p) return '';
+    if (p.blockedForLp) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>The Studio has to change this</strong><p>' + esc(p.message) + '</p><div class="gdbtn"><button id="locClose" class="gsave">OK</button></div></div></div>';
+    var f = p.from, t = p.to;
+    return '<div class="gmodal"><div class="gdlg wide" role="dialog" aria-label="Change location"><strong>Change location?</strong>' +
+      (p.warn ? '<div class="gerr">⚠ ' + esc(p.warn) + '</div>' : '') +
+      '<div class="ltab">' + locRow('Location', f.label, t.label) + locRow('Currency', f.currency, t.currency || 'Worked out by the sheet') + locRow('Exchange rate', f.rate, t.rate || 'Worked out when saved') + locRow('Base incentive', f.incentive, t.incentive) + locRow('Contracts', f.contracts, t.contracts) +
+      '<div class="lrow col"><span>Fringes</span><span class="lold">' + esc(show(fringeText(f.fringes))) + '</span><strong>' + esc(show(fringeText(t.fringes))) + '</strong></div>' +
+      '<div class="lrow col"><span>Local unions</span><span class="lold">' + esc(show((p.unionsFrom || []).join(' · '))) + '</span><strong>' + esc(show((p.unionsTo || []).join(' · '))) + '</strong></div></div>' +
+      (p.clearUnions && p.clearUnions.length ? '<p class="gp">These union ticks belong only to the old location and will be cleared: <strong>' + esc(p.clearUnions.join(', ')) + '</strong>.</p>' : '') +
+      '<div class="gdbtn"><button id="locGo" class="gsave">Change location</button><button id="locKeep" class="gback">Keep the current one</button></div></div></div>';
+  }
+  function locPick(to) {
+    G.loc = { busy: true, to: to, from: G.d.overview.location }; paint();
+    FxApi.locationPreview(to).then(function (r) {
+      if (!r || !r.ok) { G.loc.busy = false; G.loc.error = (r && r.error) || 'The location could not be checked.'; paint(); return; }
+      G.loc.busy = false; G.loc.preview = r; paint();
+    });
+  }
+  function locApply(r) {
+    var was = G.d.overview.location;
+    mergeFresh(r.globals); FxApi.pre.put('globals', r.globals);
+    G.loc = null; G.error = ''; G.locMsg = '✓ Saved. Location is now ' + friendly(G.d.overview.location) + '. Currency ' + (G.d.overview.currency || NS) + ', rate ' + (G.d.overview.rate || NS) + ', incentive ' + (G.d.overview.baseIncentive || NS) + '.' + (r.cleared && r.cleared.length ? ' Cleared: ' + r.cleared.join(', ') + '.' : '');
+    paint();
+  }
+  function locSave() {
+    var L = G.loc, p = L.preview; L.saving = true; paint();
+    FxApi.saveLocation(L.to, L.from, !!(p && p.warn)).then(function (r) {
+      L.saving = false;
+      if (r && r.ok && r.globals) { locApply(r); return; }
+      L.error = (r && r.error) || 'The location was not saved.'; L.pending = !!(r && r.pending); paint();
+    });
+  }
+  function locAgain() {
+    var L = G.loc; L.error = ''; L.pending = false; L.saving = true; paint();
+    FxApi.locationCheck().then(function (r) {
+      L.saving = false;
+      if (r && r.ok && r.globals) { locApply(r); return; }
+      L.error = (r && r.error) || 'The sheet is still working. Try again in a moment.'; L.pending = true; paint();
+    });
+  }
+
   var CREW_COLS = [['prep', 'PREP DAY'], ['shoot', 'SHOOT DAY'], ['wrap', 'WRAP DAY'], ['weekly', 'WEEKLY']];
   var CAST_COLS = [['prep', 'PREP DAY'], ['shoot', 'SHOOT DAY'], ['post', 'POST DAY'], ['weekly', 'WEEKLY']];
 
@@ -63,9 +122,9 @@
   function stepHtml() {
     var d = G.d, o = d.overview, i = G.step;
     if (i === 0) {
-      return '<h2>Overview</h2><p class="gp">All show and location details are set by the Executive Producer.</p><div class="gg">' +
+      return '<h2>Overview</h2><p class="gp">' + (d.canEdit && d.locations && d.locations.length ? 'You choose the location. Everything else here is set by the Executive Producer.' : 'All show and location details are set by the Executive Producer.') + '</p>' + (G.locMsg ? '<div class="gok">' + esc(G.locMsg) + '</div>' : '') + '<div class="gg">' +
         box('Movie title', o.title) + box('Type of film (from the Production Schedule)', o.typeOfFilm) + box('Production dates', (o.start && o.end) ? o.start + ' to ' + o.end : '') + box('Production days', o.days) +
-        box('Location', o.location) + box('Currency', o.currency) + box('Exchange rate', o.rate) + box('Base incentive', o.baseIncentive) + box('Contracts', o.contracts) + box('Contingency', o.contingency) + '</div>' +
+        locField(o) + box('Currency', o.currency) + box('Exchange rate', o.rate) + box('Base incentive', o.baseIncentive) + box('Contracts', o.contracts) + box('Contingency', o.contingency) + '</div>' +
         head('APPROVERS ON THIS SHOW') + (d.approvers.length ? '<div class="gtab"><div class="gtr gth"><span>NAME</span><span>ROLE</span><span>CONTACT</span></div>' + d.approvers.map(function (a) { return '<div class="gtr"><span>' + esc(a.name) + '</span><span>' + esc(a.role) + '</span><span>' + esc(a.contact) + '</span></div>'; }).join('') + '</div>' : '<p class="gp">' + NS + '</p>');
     }
     if (i === 1) {
@@ -124,12 +183,12 @@
 
   function view() {
     if (!G || (!G.d && !G.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your Globals…</div></div>';
-    if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + '</div><button class="bigbtn" id="gretry">Try again</button>';
+    if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div><button class="bigbtn" id="gretry">Try again</button>';
     var pills = STEPS.map(function (s, i) { return '<button class="gpill' + (i === G.step ? ' on' : i < G.step ? ' past' : '') + '" data-gs="' + i + '">' + esc(s) + '</button>'; }).join('');
     return '<div class="gwrap"><div class="gpills">' + pills + '</div><div class="gcard" id="gcard">' +
       (G.d.budgetLocked && G.step === 6 ? '<div class="gnote2">🔒 The budget is locked. New days reach the budget after the studio unlocks it.</div>' : '') +
-      (G.error ? '<div class="gerr">' + esc(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
-      (G.leave ? leaveHtml() : '') + '</div>';
+      (G.error ? '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
+      (G.leave ? leaveHtml() : '') + locModal() + (G.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') + '</div>';
   }
   function leaveHtml() {
     return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="Save your Globals first?"><strong>Save your Globals first?</strong><p>You changed Globals but have not saved. The budget\'s starting numbers only update when you save.</p>' +
@@ -159,6 +218,11 @@
       el.oninput = upd; el.onchange = upd;
     });
     host.querySelectorAll('[data-un]').forEach(function (b) { b.onclick = function () { var k = 'union:' + b.getAttribute('data-un'); G.vals[k] = !G.vals[k]; G.saved = ''; paint(); }; });
+    var ls = document.getElementById('locSel'); if (ls) ls.onchange = function () { if (ls.value && ls.value !== G.d.overview.location) locPick(ls.value); };
+    var lg = document.getElementById('locGo'); if (lg) lg.onclick = locSave;
+    var lk = document.getElementById('locKeep'); if (lk) lk.onclick = function () { G.loc = null; paint(); };
+    var lc = document.getElementById('locClose'); if (lc) lc.onclick = function () { G.loc = null; paint(); };
+    var la = document.getElementById('locAgain'); if (la) la.onclick = locAgain;
     var nl = document.getElementById('newLlc'); if (nl) nl.onclick = function () { G.newLlc = !G.newLlc; paint(); };
     var rt = document.getElementById('gretry'); if (rt) rt.onclick = function () { open(host); };
     var s = document.getElementById('lvSave'); if (s) s.onclick = function () { save(true); };
@@ -190,17 +254,42 @@
     });
   }
 
+  // ---- fresh data from the server (the quiet refresh, or a saved location): never touches a box the person has changed ----
+  function mergeFresh(d) {
+    var nv = fromServer(d), k;
+    for (k in nv) { if (!(k in G.vals) || G.vals[k] === G.base[k]) G.vals[k] = nv[k]; G.base[k] = nv[k]; }
+    for (k in G.base) if (!(k in nv)) { delete G.base[k]; delete G.vals[k]; }
+    G.d = d;
+  }
+  // ---- check numbers and week length here first, so a typing mistake is reported at once (the back end checks again) ----
+  var COLN = { prep: 'prep day', shoot: 'shoot day', wrap: 'wrap day', post: 'post day', weekly: 'weekly' };
+  function fieldName(k) {
+    var m = /^rate:([a-zA-Z0-9]+):([a-z]+)$/.exec(k);
+    if (m) { var row = G.d.crew.concat(G.d.cast).filter(function (r) { return r.key === m[1]; })[0]; return (row ? row.label : 'A') + ' ' + (COLN[m[2]] || 'rate') + ' rate'; }
+    return { prepDay: 'Prep days', wrapDay: 'Wrap days', weekLen: 'Production week' }[k] || 'a field';
+  }
+  function validate(ch) {
+    var out = [], k;
+    for (k in ch) {
+      var v = ch[k];
+      if (/^rate:/.test(k)) { if (String(v).trim() !== '' && (num(v) === null || num(v) < 0)) out.push(fieldName(k) + ' must be a number'); }
+      else if (k === 'prepDay' || k === 'wrapDay') { if (num(v) === null || num(v) < 0) out.push(fieldName(k) + ' must be a number'); }
+      else if (k === 'weekLen') { if (num(v) !== 5 && num(v) !== 6) out.push('Production week must be 5 or 6 days'); }
+    }
+    return out;
+  }
   // ---- save ----
   function save(thenLeave) {
     if (G.saving || !dirty()) { if (thenLeave) finishLeave(G.leave); return Promise.resolve(); }
-    var ch = changes(), base = {}, k;
+    var ch = changes(), base = {}, k, bad = validate(ch);
+    if (bad.length) { G.error = 'Not saved: ' + bad.join('; ') + '. Nothing was sent.'; if (thenLeave) G.leave = ''; paint(); return Promise.resolve(); }
     for (k in ch) base[k] = G.base[k] === undefined ? '' : G.base[k];
     G.saving = true; G.error = ''; refreshBar();
     return FxApi.saveGlobals(ch, base, G.newLlc).then(function (r) {
       G.saving = false;
       if (r && r.ok && r.globals) {
         var wasLocked = r.budgetLocked;
-        G.d = r.globals; G.vals = fromServer(G.d); G.base = JSON.parse(JSON.stringify(G.vals)); G.newLlc = false;
+        G.d = r.globals; G.vals = fromServer(G.d); G.base = JSON.parse(JSON.stringify(G.vals)); G.newLlc = false; FxApi.pre.put('globals', r.globals);
         G.saved = '✓ Saved. The Budget screen will use these numbers.' + (wasLocked ? ' 🔒 The budget is locked. New days reach the budget after the studio unlocks it.' : '');
         if (thenLeave) { var to = G.leave; G.leave = ''; finishLeave(to); return; }
         G.step = 6; paint(); return;
@@ -213,14 +302,24 @@
   function finishLeave(to) { var f = G.onLeave; G.leave = ''; if (f) f(to); }
 
   // ---- public ----
+  var wantStep = '';
   function open(el) {
-    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, newLlc: false, leave: '' };
-    paint();
-    var t0 = Date.now();
-    FxApi.globalsGet().then(function (r) {
+    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, newLlc: false, leave: '', loc: null, locMsg: '' };
+    var t0 = Date.now(), first = function (r) {
+      if (!G) return;
       if (!r || !r.ok) { G.error = (r && r.error) || 'Globals could not be loaded.'; paint(); return; }
-      G.d = r; G.vals = fromServer(r); G.base = JSON.parse(JSON.stringify(G.vals)); G.ms = Date.now() - t0; paint();
-    });
+      G.d = r; G.vals = fromServer(r); G.base = JSON.parse(JSON.stringify(G.vals)); G.ms = Date.now() - t0;
+      if (wantStep) { var i = STEPS.indexOf(wantStep); if (i >= 0) G.step = i; wantStep = ''; }
+      paint();
+    };
+    var c = FxApi.pre.get('globals');
+    if (c) {                                   // Home already loaded it quietly: show it at once, then refresh behind the scenes
+      first(c.v);
+      FxApi.globalsGet().then(function (r) { if (!G || !r || !r.ok) return; FxApi.pre.put('globals', r); mergeFresh(r); var a = document.activeElement; if (!(a && host && host.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) paint(); });
+      return;
+    }
+    paint();
+    (FxApi.pre.pending('globals') || FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); })).then(first);
   }
   // Called by the shell before it leaves this screen. Returns true when it is safe to go now.
   function guard(to, proceed) {
@@ -228,7 +327,8 @@
     G.leave = to; G.onLeave = proceed; paint(); return false;
   }
   function rehost(el) { host = el; paint(); }
+  function stepName() { return G ? STEPS[G.step] || '' : ''; }
   function isOpen() { return !!G; }
   function close() { G = null; host = null; }
-  window.FxGlobals = { open: open, guard: guard, dirty: dirty, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
+  window.FxGlobals = { stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
 })();

@@ -201,3 +201,23 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
 .gnote{display:block}
 .rv.dash{opacity:.5}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.5s}}
+/* Change 631: support bar, Something's wrong, location change window, Support screen */
+.supbar{position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px;background:#b8860b;color:#111;font-weight:700;font-size:15px}
+.supbar .supbtns{display:flex;gap:8px}
+.supbar button{border:2px solid #111;background:transparent;color:#111;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;cursor:pointer}
+.supbar .supfix.on{background:#111;color:#ffd75e}
+.fab{position:fixed;left:16px;bottom:16px;z-index:850;border:0;border-radius:999px;padding:11px 18px;background:#ffb347;color:#1b2a40;font-weight:800;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer}
+.wrongbtn{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;margin-left:8px;cursor:pointer}
+.gmodal input#wrongNote{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;font-size:16px;border:1px solid rgba(255,255,255,.25);background:#22314a;color:var(--text);margin:8px 0}
+.gdlg.wide{max-width:640px;width:calc(100% - 32px)}
+.ltab{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.lrow{display:grid;grid-template-columns:130px 1fr 24px 1fr;gap:8px;align-items:baseline;font-size:15px;padding:6px 0;border-bottom:1px solid var(--line)}
+.lrow.col{grid-template-columns:130px 1fr 1fr}
+.lrow .lold{opacity:.7;overflow-wrap:anywhere}.lrow .larr{color:var(--acc);font-weight:800}.lrow strong{overflow-wrap:anywhere}
+.suprow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.supgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.chip{border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}.chip.new{background:#ffb347;color:#1b2a40}.chip.ok{background:var(--ok);color:#0d1b2a}
+.prob .sub{font-size:14px;overflow-wrap:anywhere}.dim{opacity:.65}
+.piclay{margin-top:8px;max-height:420px;overflow:auto}
+.msg.small{font-size:14px;opacity:.85}
+.insup main{padding-top:8px}

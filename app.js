@@ -20,9 +20,12 @@
     'Actualization': ['📊', 'Final costs against the budget, line by line, after wrap.'],
     'Incentives': ['⭐', 'The tax-credit steps for this location, with the contacts.'],
     'Permissions': ['🔐', 'Choose who on your team sees which screens and private fields.'],
-    'Help': ['❓', 'Ask anything in your own words. Answers cover only what you can open.']
+    'Help': ['❓', 'Ask anything in your own words. Answers cover only what you can open.'],
+    'Support': ['🛟', 'Open any show to help, without asking anyone for a screen grab.']
   };
   var TOP = ['Home', 'Help', 'Permissions', 'Search'];
+  function isStudio() { return !!(S.data && S.data.realRole === 'Studio'); }
+  function topList() { return isStudio() ? TOP.concat(['Support']) : TOP; }
   var GROUPS = [['GENERAL', ['Approvals', 'Contracts', 'Globals', 'Incentives', 'Inventory', 'Reports', 'Schedule']],
     ['MONEY', ['Budget', 'Cash Flow: Summary', 'Cash Flow: Weekly', 'Transactions']],
     ['WRAP', ['Actualization', 'Wrap Checklist']]];
@@ -45,7 +48,7 @@
     help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path>'
   };
 
-  var S = { view: 'loading', email: '', msg: '', err: '', busy: false, data: null, screen: 'home', tab: 'start', menu: false, tour: null };
+  var S = { view: 'loading', email: '', msg: '', err: '', busy: false, data: null, screen: 'home', tab: 'start', menu: false, tour: null, support: null, home: null };
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function label(x) { return x === 'Reports' ? 'Reports | Guides' : x; }
@@ -83,6 +86,7 @@
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
     $app.innerHTML = shellHtml();
     bindShell();
+    if (S.screen === 'Support' && window.FxSupportUI) FxSupportUI.bind($app, supApp);
     var gh = document.getElementById('globalsHost');
     if (gh && window.FxGlobals) { if (FxGlobals.isOpen()) FxGlobals.rehost(gh); else FxGlobals.open(gh); }
     else if (window.FxGlobals && FxGlobals.isOpen()) FxGlobals.close();
@@ -102,7 +106,7 @@
           '<label>Email<input id="email" type="email" autocomplete="email" inputmode="email" required value="' + esc(S.email) + '"></label>' +
           '<button class="bigbtn" type="submit"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending…' : 'Send me a code') + '</button>') +
       (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
-      '</form></div>';
+      '<div class="msg small">The Studio can open your show to help you.</div></form></div>';
   }
 
   function bindSignin() {
@@ -139,14 +143,14 @@
     return '<nav class="menu' + (S.menu ? ' open' : '') + (tk === 1 ? ' orglow' : '') + '" id="menu">' +
       '<div class="brand">THE FIXER</div>' +
       '<div class="showname' + (tk === 0 ? ' orglow' : '') + '">' + esc((S.data.show.title || '').toUpperCase()) + '</div>' +
-      TOP.map(btn).join('') + '<div class="divider"></div>' +
+      topList().map(btn).join('') + '<div class="divider"></div>' +
       GROUPS.map(function (g) { return '<div class="grp">' + g[0] + '</div>' + g[1].map(btn).join(''); }).join('') +
       '</nav>';
   }
 
   function shellHtml() {
     var d = S.data, ph = phase(d.show), scrName = S.screen === 'home' ? 'Home' : label(S.screen);
-    return '<div class="root">' +
+    return (S.support ? supBarHtml() : '') + '<div class="root' + (S.support ? ' insup' : '') + '">' +
       '<div class="phbar"><button id="ham" aria-label="Menu">' + (S.menu ? '✕' : '☰') + '</button>' +
       '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div></div>' +
       navHtml() +
@@ -154,7 +158,7 @@
       '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
       '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span><button class="pill" id="out">Sign out</button></span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
-      '</main>' + tourHtml() + '</div>';
+      '</main>' + tourHtml() + (window.FxReport ? FxReport.fab() : '') + '</div>';
   }
 
   function homeHtml(ph) {
@@ -195,10 +199,11 @@
   }
 
   function screenHtml(x) {
+    if (x === 'Support') return isStudio() ? FxSupportUI.html() : '<p class="lead">Not allowed.</p>';
     if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
     return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
       '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
-      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p><span class="soon">COMING NEXT</span>';
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">The Studio can open your show to help you.</span><span class="sub">If something looks wrong, press <b>Something\'s wrong</b> at the bottom of any screen. The Studio gets the details, so you never need to send a screen grab.</span></div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
   function tourHtml() {
@@ -218,7 +223,7 @@
     if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
     S.screen = x; S.menu = false;
     if (x === 'home' && S.data) {} else if (S.data && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {
-      S.data.progress.push(x); FxApi.markStep(x);
+      if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); }
     }
     var h = x === 'home' ? '' : '#' + encodeURIComponent(x);
     if (!fromHash && location.hash !== h) history.pushState(null, '', h || location.pathname);
@@ -235,11 +240,12 @@
     $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
     on('ham', function () { S.menu = !S.menu; render(); });
+    on('supExit', exitSupport); on('supFix', toggleFix);
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
     on('out', function () {
-      var out = function () { if (window.FxGlobals) FxGlobals.close(); FxApi.signOut(); S.data = null; S.view = 'signin'; S.email = ''; render(); };
+      var out = function () { if (window.FxGlobals) FxGlobals.close(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); S.support = null; S.home = null; S.data = null; S.view = 'signin'; S.email = ''; render(); };
       if (S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('signout', out)) return;
       out();
     });
@@ -247,16 +253,69 @@
 
   function fromHash() {
     var x = decodeURIComponent(location.hash.slice(1));
-    return ONE[x] ? x : 'home';
+    return ONE[x] && (x !== 'Support' || isStudio()) ? x : 'home';
   }
   window.addEventListener('popstate', function () { if (S.data) go(fromHash(), true); });
+
+  // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
+  function warm() { if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }); }
+
+  // ---------- Studio support ----------
+  var fixTimer = null;
+  function supBarHtml() {
+    var sp = S.support, left = sp.fixUntil ? Math.max(0, Math.ceil((sp.fixUntil - Date.now()) / 60000)) : 0;
+    return '<div class="supbar" role="status"><span>SUPPORT · Seeing <b>' + esc((S.data.show.title || 'this show').toUpperCase()) + '</b> as <b>' + esc(sp.name || sp.as) + '</b></span>' +
+      '<span class="supbtns"><button class="supfix' + (left ? ' on' : '') + '" id="supFix">' + (left ? 'Fix something: ON · ' + left + ' min left (turn off)' : 'View only · Fix something') + '</button><button class="supexit" id="supExit">Exit</button></span></div>';
+  }
+  var supApp = {
+    render: function () { render(); },
+    enter: function (show, email, screen, step) { enterSupport(show, email, screen, step); }
+  };
+  function enterSupport(show, email, screen, step) {
+    if (window.FxGlobals && FxGlobals.dirty() && !confirm('You have unsaved Globals changes. Leave them?')) return;
+    if (window.FxGlobals) FxGlobals.close();
+    var keep = S.support ? S.home : S.data;
+    FxApi.setSupport({ show: show, as: email });
+    S.view = 'loading'; render();
+    FxApi.me().then(function (r) {
+      if (!r.ok) { FxApi.setSupport(null); S.support = null; S.view = 'app'; render(); alert(r.error || 'Could not open that show.'); return; }
+      if (!S.support) S.home = keep;
+      S.support = { show: show, as: email, name: r.user.name, fixUntil: r.support ? r.support.fixUntil : 0 };
+      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio' };
+      S.view = 'app'; S.tab = 'start'; S.screen = ONE[screen] && screen !== 'Support' ? screen : 'home';
+      if (window.FxGlobals && S.screen === 'Globals' && step) FxGlobals.wantStep(step);
+      render(); warm(); clearInterval(fixTimer); fixTimer = setInterval(tickFix, 20000);
+    });
+  }
+  function exitSupport() {
+    if (window.FxGlobals) FxGlobals.close();
+    FxApi.setSupport(null); clearInterval(fixTimer);
+    S.data = S.home; S.support = null; S.home = null; S.screen = 'Support'; S.view = 'app'; render(); warm();
+  }
+  function tickFix() {
+    if (!S.support) return;
+    if (S.support.fixUntil && S.support.fixUntil <= Date.now()) {          // the back end already refuses writes; the screen follows
+      S.support.fixUntil = 0; FxApi.pre.drop(); if (window.FxGlobals) FxGlobals.close(); render();
+    } else if (S.support.fixUntil) { var b = document.getElementById('supFix'); if (b) { var left = Math.ceil((S.support.fixUntil - Date.now()) / 60000); b.textContent = 'Fix something: ON · ' + left + ' min left (turn off)'; } }
+  }
+  function toggleFix() {
+    var on = !(S.support && S.support.fixUntil > Date.now());
+    if (on && !confirm('Turn on Fix something for 30 minutes? Changes will be recorded as the Studio, for this person.')) return;
+    FxApi.supportFix(on).then(function (r) {
+      if (!r.ok) { alert(r.error || 'That did not work.'); return; }
+      S.support.fixUntil = r.fixUntil || 0; FxApi.pre.drop(); if (window.FxGlobals) FxGlobals.close(); render();
+    });
+  }
+  FxApi.setContext(function () { return { screen: S.support ? S.screen + ' (support)' : S.screen, step: window.FxGlobals && FxGlobals.stepName ? FxGlobals.stepName() : '' }; });
 
   function load() {
     FxApi.me().then(function (r) {
       if (!r.ok) { S.view = 'signin'; S.err = r.signedOut ? '' : r.error; render(); return; }
-      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps };
+      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role };
+      if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
       S.view = 'app'; S.screen = fromHash(); render();
+      warm();
     });
   }
 

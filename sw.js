@@ -1,6 +1,6 @@
 // Caches the app shell files only. Show data (the back end) is never cached.
-var CACHE = 'fx-shell-v3';
-var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'globals.js', 'api.js', 'manifest.webmanifest',
+var CACHE = 'fx-shell-v4';
+var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'globals.js', 'support.js', 'api.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
