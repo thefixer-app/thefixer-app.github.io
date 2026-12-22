@@ -30,7 +30,14 @@
     }
     return out;
   }
-  function dirty() { return !!G && G.d.canEdit && Object.keys(changes()).length > 0; }
+  // pending = typed but not yet sent. A value being sent right now (G.sent) is not "unsaved" any more, but a save is still running.
+  function pending() {
+    var ch = changes(), out = [], k;
+    for (k in ch) { if (G.sent && Object.prototype.hasOwnProperty.call(G.sent, k) && G.sent[k] === ch[k]) continue; out.push(k); }
+    return out;
+  }
+  function busy() { return !!G && !!G.sent; }
+  function dirty() { return !!G && G.d.canEdit && (pending().length > 0 || busy()); }
 
   // ---- html pieces ----
   function box(label, value) { return '<div class="gbox"><div class="gl">' + esc(label) + '</div>' + esc(show(value)) + '</div>'; }
@@ -72,7 +79,7 @@
     if (L.busy) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Checking what would change…</div></div></div></div>';
     if (L.saving) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Saving the location. The sheet is working out the currency, rate and fringes. This can take a few seconds…</div></div></div></div>';
     var p = L.preview;
-    if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
+    if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + ' ' + FxReport.btn(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
     if (!p) return '';
     if (p.blockedForLp) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>The Studio has to change this</strong><p>' + esc(p.message) + '</p><div class="gdbtn"><button id="locClose" class="gsave">OK</button></div></div></div>';
     var f = p.from, t = p.to;
@@ -173,11 +180,20 @@
       head('RATES') + '<div class="gg">' + d.crew.map(rr).join('') + d.cast.map(rr).join('') + '</div>';
   }
 
+  // The small status: Saving… / ✓ Saved at 10:42 (only after the read-back) / the reason a save failed, with Try again. Typing never waits for it.
+  function clock(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  function statusHtml() {
+    if (G.sent) return '<span class="gstat run" id="gstat" role="status">Saving…</span>';
+    if (G.failMsg) return '<span class="gstat bad" id="gstat" role="alert">Not saved: ' + esc(G.failMsg) + ' What you typed is still here. <button type="button" class="wrongbtn" id="gtry">Try again</button> ' + FxReport.btn(G.failMsg) + '</span>';
+    if (pending().length) return '<span class="gdirty gstat" id="gstat">● Unsaved changes</span>';
+    if (G.savedAt) return '<span class="gstat ok" id="gstat" role="status">✓ Saved at ' + esc(clock(G.savedAt)) + '</span>';
+    return '<span class="gstat" id="gstat"></span>';
+  }
   function barHtml() {
-    var dirt = dirty(), busy = G.saving;
-    return '<div class="gbar">' + (dirt ? '<span class="gdirty">● Unsaved changes</span><button class="gsave" id="gsave"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving…' : 'Save now') + '</button>' : '<span></span>') +
+    var pend = pending().length > 0, run = busy();
+    return '<div class="gbar">' + statusHtml() + (pend || G.failMsg ? '<button class="gsave" id="gsave">' + (run ? 'Save next' : 'Save now') + '</button>' : '') +
       '<button class="gback" id="gback"' + (G.step === 0 ? ' disabled' : '') + '>Back</button>' +
-      '<button class="gnext' + (nextDim() ? ' dim' : '') + '" id="gnext"' + (busy ? ' disabled' : '') + '>' + (G.step < 6 ? 'Next' : (dirt ? (busy ? 'Saving…' : 'Save Globals') : 'Done')) + '</button></div>';
+      '<button class="gnext' + (nextDim() ? ' dim' : '') + '" id="gnext">' + (G.step < 6 ? 'Next' : (pend ? 'Save Globals' : 'Done')) + '</button></div>';
   }
   function nextDim() { return !!G && G.d.canEdit && G.step === 1 && (G.vals.llcName || '').trim() === ''; }
 
@@ -188,7 +204,11 @@
     return '<div class="gwrap"><div class="gpills">' + pills + '</div><div class="gcard" id="gcard">' +
       (G.d.budgetLocked && G.step === 6 ? '<div class="gnote2">🔒 The budget is locked. New days reach the budget after the studio unlocks it.</div>' : '') +
       (G.error ? '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
-      (G.leave ? leaveHtml() : '') + locModal() + (G.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') + '</div>';
+      (G.leave ? (G.leaveBusy ? busyHtml() : leaveHtml()) : '') + locModal() + (G.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') + '</div>';
+  }
+  function busyHtml() {
+    return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="A save is still running"><strong>A save is still running</strong><p>Your changes are being saved right now. If you leave before it finishes, it may not be saved.</p>' +
+      '<div class="gdbtn"><button id="lvWait" class="gsave">Wait for it</button><button id="lvGo" class="gback">Leave anyway</button></div></div></div>';
   }
   function leaveHtml() {
     return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="Save your Globals first?"><strong>Save your Globals first?</strong><p>You changed Globals but have not saved. The budget\'s starting numbers only update when you save.</p>' +
@@ -202,10 +222,11 @@
   function bindBar() {
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
     on('gsave', function () { save(); });
+    on('gtry', function () { save(); });
     on('gback', function () { if (G.step > 0) go(G.step - 1); });
     on('gnext', function () {
       if (nextDim()) { G.error = 'Add the LLC name first.'; paint(); return; }
-      if (G.step < 6) go(G.step + 1); else if (dirty()) save(); else if (window.FxApp) window.FxApp.leave('home');
+      if (G.step < 6) go(G.step + 1); else if (pending().length || G.failMsg) save(); else if (busy()) { G.waitLeave = true; refreshBar(); } else if (window.FxApp) window.FxApp.leave('home');
     });
   }
   function go(n) { G.step = n; G.error = ''; if (n !== 6) G.saved = ''; paint(); window.scrollTo(0, 0); }
@@ -226,8 +247,10 @@
     var nl = document.getElementById('newLlc'); if (nl) nl.onclick = function () { G.newLlc = !G.newLlc; paint(); };
     var rt = document.getElementById('gretry'); if (rt) rt.onclick = function () { open(host); };
     var s = document.getElementById('lvSave'); if (s) s.onclick = function () { save(true); };
-    var dr = document.getElementById('lvDrop'); if (dr) dr.onclick = function () { var to = G.leave; G.leave = ''; G.vals = JSON.parse(JSON.stringify(G.base)); finishLeave(to); };
-    var st = document.getElementById('lvStay'); if (st) st.onclick = function () { G.leave = ''; paint(); };
+    var dr = document.getElementById('lvDrop'); if (dr) dr.onclick = function () { var to = G.leave; G.leave = ''; G.vals = JSON.parse(JSON.stringify(G.base)); G.failMsg = ''; finishLeave(to); };
+    var st = document.getElementById('lvStay'); if (st) st.onclick = function () { G.leave = ''; G.leaveBusy = false; paint(); };
+    var lw = document.getElementById('lvWait'); if (lw) lw.onclick = function () { G.leaveBusy = false; G.leave = ''; paint(); };
+    var lg2 = document.getElementById('lvGo'); if (lg2) lg2.onclick = function () { var to = G.leave; G.leave = ''; G.leaveBusy = false; finishLeave(to); };
     bindBar();
   }
 
@@ -278,25 +301,55 @@
     }
     return out;
   }
-  // ---- save ----
+  // ---- save: one at a time, in order; the person keeps working while it runs ----
+  // Sends what was typed (a snapshot). If a field is typed again while that save runs, the newer text stays in the box and is saved next:
+  // the answer to the older save only updates what the sheet showed back, never the text now in the box.
+  function applySaved(d, sent) {
+    var nv = fromServer(d), k;
+    for (k in nv) {
+      var typedNow = G.vals[k], wasSent = sent && Object.prototype.hasOwnProperty.call(sent, k);
+      if (!(k in G.vals) || typedNow === G.base[k] || (wasSent && typedNow === sent[k])) G.vals[k] = nv[k];   // not touched, or exactly what was sent: take what the sheet shows back
+      G.base[k] = nv[k];
+    }
+    ['ein', 'routing', 'account'].forEach(function (x) { if (sent && Object.prototype.hasOwnProperty.call(sent, x) && G.vals[x] === sent[x]) G.vals[x] = ''; });   // sensitive: never shown again
+    for (k in G.base) if (!(k in nv)) { delete G.base[k]; delete G.vals[k]; }
+    G.d = d;
+  }
+  function settle() {                          // idle: leave if the person was waiting to, and show the status
+    var go = G.afterSave; G.afterSave = '';
+    if (go && !pending().length && !G.failMsg) { finishLeave(go); return; }
+    if (G.waitLeave && !pending().length && !G.failMsg) { G.waitLeave = false; if (window.FxApp) window.FxApp.leave('home'); return; }
+    G.waitLeave = false;
+  }
+  function typing() { var a = document.activeElement; return !!(a && host && host.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
   function save(thenLeave) {
-    if (G.saving || !dirty()) { if (thenLeave) finishLeave(G.leave); return Promise.resolve(); }
+    if (!G) return Promise.resolve();
+    if (thenLeave) G.afterSave = G.leave;
+    if (G.sent) { G.again = true; refreshBar(); return Promise.resolve(); }             // one at a time: this one goes next
+    var pend = pending();
+    if (!pend.length && !G.failMsg) { G.leave = ''; settle(); refreshBar(); return Promise.resolve(); }
     var ch = changes(), base = {}, k, bad = validate(ch);
-    if (bad.length) { G.error = 'Not saved: ' + bad.join('; ') + '. Nothing was sent.'; if (thenLeave) G.leave = ''; paint(); return Promise.resolve(); }
+    if (bad.length) { G.error = 'Not saved: ' + bad.join('; ') + '. Nothing was sent.'; G.afterSave = ''; G.leave = ''; G.again = false; paint(); return Promise.resolve(); }
     for (k in ch) base[k] = G.base[k] === undefined ? '' : G.base[k];
-    G.saving = true; G.error = ''; refreshBar();
+    G.error = ''; G.failMsg = ''; G.sent = JSON.parse(JSON.stringify(ch)); G.leave = ''; G.leaveBusy = false;
+    if (thenLeave && G.afterSave) paint(); else refreshBar();
+    var mine = G;
     return FxApi.saveGlobals(ch, base, G.newLlc).then(function (r) {
-      G.saving = false;
+      if (G !== mine) return;                                  // the screen was closed meanwhile
+      var sent = G.sent; G.sent = null;
       if (r && r.ok && r.globals) {
-        var wasLocked = r.budgetLocked;
-        G.d = r.globals; G.vals = fromServer(G.d); G.base = JSON.parse(JSON.stringify(G.vals)); G.newLlc = false; FxApi.pre.put('globals', r.globals);
-        G.saved = '✓ Saved. The Budget screen will use these numbers.' + (wasLocked ? ' 🔒 The budget is locked. New days reach the budget after the studio unlocks it.' : '');
-        if (thenLeave) { var to = G.leave; G.leave = ''; finishLeave(to); return; }
-        G.step = 6; paint(); return;
+        var wasLocked = r.budgetLocked, again = G.again; G.again = false;
+        applySaved(r.globals, sent); G.newLlc = false; FxApi.pre.put('globals', r.globals);
+        G.savedAt = new Date(); G.failMsg = '';
+        G.saved = '✓ Saved at ' + clock(G.savedAt) + '. The Budget screen will use these numbers.' + (wasLocked ? ' 🔒 The budget is locked. New days reach the budget after the studio unlocks it.' : '');
+        var again2 = pending().some(function (kk) { return Object.prototype.hasOwnProperty.call(sent, kk); });   // the same field was typed again during the save
+        if ((again || again2) && pending().length && !validate(changes()).length) { if (typing()) refreshBar(); else paint(); return save(); }
+        if (typing()) refreshBar(); else paint();
+        settle(); return;
       }
-      G.error = (r && r.error) || 'The save did not finish. Nothing was saved.';
-      if (thenLeave) G.leave = '';
-      paint();
+      G.failMsg = (r && r.error) || 'The save did not finish.'; G.again = false; G.afterSave = ''; G.waitLeave = false;
+      if (r && r.conflict) { G.failMsg = r.error; }
+      if (typing()) refreshBar(); else paint();
     });
   }
   function finishLeave(to) { var f = G.onLeave; G.leave = ''; if (f) f(to); }
@@ -304,7 +357,7 @@
   // ---- public ----
   var wantStep = '';
   function open(el) {
-    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, newLlc: false, leave: '', loc: null, locMsg: '' };
+    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, sent: null, again: false, failMsg: '', savedAt: null, afterSave: '', waitLeave: false, leaveBusy: false, newLlc: false, leave: '', loc: null, locMsg: '' };
     var t0 = Date.now(), first = function (r) {
       if (!G) return;
       if (!r || !r.ok) { G.error = (r && r.error) || 'Globals could not be loaded.'; paint(); return; }
@@ -323,12 +376,14 @@
   }
   // Called by the shell before it leaves this screen. Returns true when it is safe to go now.
   function guard(to, proceed) {
-    if (!G || !dirty()) return true;
-    G.leave = to; G.onLeave = proceed; paint(); return false;
+    if (!G || !G.d || !G.d.canEdit) return true;
+    if (pending().length || G.failMsg) { G.leave = to; G.leaveBusy = false; G.onLeave = proceed; paint(); return false; }   // typed but not sent: ask
+    if (G.sent) { G.leave = to; G.leaveBusy = true; G.onLeave = proceed; paint(); return false; }                              // a save is running: ask
+    return true;
   }
   function rehost(el) { host = el; paint(); }
   function stepName() { return G ? STEPS[G.step] || '' : ''; }
   function isOpen() { return !!G; }
   function close() { G = null; host = null; }
-  window.FxGlobals = { stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
+  window.FxGlobals = { stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, busy: busy, pending: function () { return G ? pending() : []; }, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
 })();

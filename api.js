@@ -2,9 +2,38 @@
 var FxApi = (function () {
   var URL = 'https://script.google.com/macros/s/AKfycbwoLmxKjMK6-ifKpAFiQcSsVk5b9L0Mm57lc7w4dID-h3IOpaANfHmjwNlDPqq0Y3Ff/exec';
   var KEY = 'fx_token';
-  var APP = 'fx-shell-v4';
+  var APP = 'fx-shell-v5';
   function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {} }
+  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); home.clear(); } } catch (e) {} }
+
+  // ---- A small copy of Home kept on this device so Home draws at once (Change 632). ONLY: show title, show dates, first name, step ticks.
+  // No contact details, no money, no company, bank or tax details, nothing from Globals. Tied to this sign-in (a hash of the session token), so another
+  // person or another sign-in never sees it. Wiped at sign-out, when a session is refused (setToken('')), when the person or the show changes, and in support view.
+  var HKEY = 'fx_home';
+  function hash(x) { var h = 5381, i; x = String(x); for (i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return String(h >>> 0); }
+  function txt(x) { return typeof x === 'string' ? x.slice(0, 120) : ''; }
+  var home = {
+    get: function () {
+      try {
+        var t = token(); if (!t) return null;
+        var o = JSON.parse(localStorage.getItem(HKEY) || 'null');
+        if (!o || o.v !== 1 || o.th !== hash(t) || !o.show) { if (o) home.clear(); return null; }
+        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [] };
+      } catch (e) { return null; }
+    },
+    put: function (r) {
+      try {
+        var t = token(); if (!t || support || !r || !r.show || !r.user) return;
+        var sh = r.show, first = txt(String(r.user.name || '').trim().split(/\s+/)[0]);
+        var o = { v: 1, th: hash(t), first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
+          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt) };
+        var old = JSON.parse(localStorage.getItem(HKEY) || 'null');
+        if (old && (old.th !== o.th || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
+        localStorage.setItem(HKEY, JSON.stringify(o));
+      } catch (e) {}
+    },
+    clear: function () { try { localStorage.removeItem(HKEY); } catch (e) {} }
+  };
   var OFFLINE = 'No connection. Check your internet and try again.';
   var DOWN = "The Fixer isn't answering. Try again in a minute. If it keeps happening, tell the Studio.";
   var support = null;          // {show, as} while a Studio person is seeing a show as someone (memory only)
@@ -64,11 +93,13 @@ var FxApi = (function () {
     setSupport: function (s) { support = s ? { show: s.show, as: s.as } : null; mem = {}; },
     getSupport: function () { return support; },
     pre: pre,
+    home: home,
     requestCode: function (email) { return call('requestCode', { email: email }); },
     verifyCode: function (email, code) {
-      return call('verifyCode', { email: email, code: code }).then(function (r) { if (r.ok) setToken(r.token); return r; });
+      return call('verifyCode', { email: email, code: code }).then(function (r) { if (r.ok) { home.clear(); setToken(r.token); } return r; });
     },
     me: function () { return call('me'); },
+    showRefresh: function () { return call('showRefresh'); },
     markStep: function (step) { return call('markStep', { step: step }); },
     globalsGet: function () { return call('globalsGet'); },
     saveGlobals: function (changes, base, newLlc) { return call('saveGlobals', { changes: changes, base: base, newLlc: !!newLlc }); },
@@ -83,6 +114,6 @@ var FxApi = (function () {
     problems: function () { return call('problems'); },
     problemStatus: function (id, status) { return call('problemStatus', { id: id, status: status }); },
     problemPic: function (id) { return call('problemPic', { id: id }); },
-    signOut: function () { pre.drop(); return call('signOut').then(function (r) { setToken(''); support = null; return r; }); }
+    signOut: function () { pre.drop(); home.clear(); return call('signOut').then(function (r) { setToken(''); support = null; return r; }); }
   };
 })();

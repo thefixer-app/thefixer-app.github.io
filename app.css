@@ -221,3 +221,16 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
 .piclay{margin-top:8px;max-height:420px;overflow:auto}
 .msg.small{font-size:14px;opacity:.85}
 .insup main{padding-top:8px}
+/* Change 632: loading text, saved-copy bar, save status, room under the page for the Something's wrong button */
+.loadmsg{max-width:420px;text-align:center;font-size:16px;opacity:.9;padding:0 16px}
+.loading .bigbtn{margin-top:4px}
+.stalebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,200,87,.16);color:#ffd98a;font-weight:600;font-size:14px}
+.stalebar button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.gstat{margin-right:auto;font-size:14px;font-weight:700;min-width:0}
+.gstat.run{color:#ffc857}.gstat.ok{color:var(--ok)}.gstat.bad{color:#ff9d9d}
+main{padding-bottom:104px}
+.winopen .fab{display:none}
+@media (max-width:700px){
+  .fab{left:10px;bottom:10px;padding:7px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  main{padding-bottom:76px}
+}

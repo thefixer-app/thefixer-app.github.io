@@ -48,7 +48,7 @@
     help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path>'
   };
 
-  var S = { view: 'loading', email: '', msg: '', err: '', busy: false, data: null, screen: 'home', tab: 'start', menu: false, tour: null, support: null, home: null };
+  var S = { view: 'loading', email: '', msg: '', err: '', busy: false, data: null, screen: 'home', tab: 'start', menu: false, tour: null, support: null, home: null, stale: false, slow: 0, refreshFail: '' };
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function label(x) { return x === 'Reports' ? 'Reports | Guides' : x; }
@@ -82,7 +82,7 @@
 
   // ---------- rendering ----------
   function render() {
-    if (S.view === 'loading') { $app.innerHTML = '<div class="loading" role="status"><div class="spin"></div><div>Loading your show…</div></div>'; return; }
+    if (S.view === 'loading') { $app.innerHTML = loadingHtml(); bindLoading(); return; }
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
     $app.innerHTML = shellHtml();
     bindShell();
@@ -90,6 +90,21 @@
     var gh = document.getElementById('globalsHost');
     if (gh && window.FxGlobals) { if (FxGlobals.isOpen()) FxGlobals.rehost(gh); else FxGlobals.open(gh); }
     else if (window.FxGlobals && FxGlobals.isOpen()) FxGlobals.close();
+  }
+
+  // Drawn at once on every open. After 6 s it explains the wait; after 25 s it offers Try again.
+  function loadingHtml() {
+    return '<div class="loading" role="status"><div class="spin"></div><div>Loading your show…</div>' +
+      (S.slow >= 1 ? '<div class="loadmsg" id="loadMsg">Still working. The first open of the day takes a little longer.</div>' : '') +
+      (S.slow >= 2 ? '<button class="bigbtn" id="loadAgain" type="button">Try again</button>' : '') + '</div>';
+  }
+  function bindLoading() { var b = document.getElementById('loadAgain'); if (b) b.onclick = function () { load(); }; }
+  // While the saved copy of Home is showing and the back end has not answered yet.
+  function staleBarHtml() {
+    if (!S.stale) return '';
+    var msg = S.refreshFail ? 'Could not update just now. This is your saved Home.' : S.slow >= 1 ? 'Still working. The first open of the day takes a little longer.' : '';
+    if (!msg) return '';
+    return '<div class="stalebar" role="status"><span>' + esc(msg) + '</span>' + ((S.refreshFail || S.slow >= 2) ? '<button type="button" id="staleAgain">Try again</button>' : '') + '</div>';
   }
 
   function signinHtml() {
@@ -154,7 +169,7 @@
       '<div class="phbar"><button id="ham" aria-label="Menu">' + (S.menu ? '✕' : '☰') + '</button>' +
       '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div></div>' +
       navHtml() +
-      '<main>' +
+      '<main>' + staleBarHtml() +
       '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
       '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span><button class="pill" id="out">Sign out</button></span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
@@ -194,7 +209,7 @@
       card('prep', 'PREP' + (ph.key === 'prep' ? ' · NOW' : ''), fmt(s.prepStart) + ' – ' + fmt(s.prepEnd), '42 days before the shoot') +
       card('shoot', 'SHOOT' + (ph.key === 'shoot' ? ' · NOW' : ''), fmt(s.shootStart) + ' – ' + fmt(s.shootEnd), '') +
       card('post', 'POST' + (ph.key === 'post' ? ' · NOW' : ''), s.postStart ? 'From ' + fmt(s.postStart) : 'Not set yet', '') +
-      card('-', 'LINE PRODUCER', s.lpName || 'Not filled in yet', s.lpName ? '' : 'Add it in Globals') +
+      (S.stale ? card('-', 'LINE PRODUCER', 'Loading…', '') : card('-', 'LINE PRODUCER', s.lpName || 'Not filled in yet', s.lpName ? '' : 'Add it in Globals')) +
       '</div><p class="note">Information only. It fills in from the show file.</p>';
   }
 
@@ -223,7 +238,7 @@
     if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
     S.screen = x; S.menu = false;
     if (x === 'home' && S.data) {} else if (S.data && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {
-      if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); }
+      if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); if (!S.stale) FxApi.home.put(S.data); }
     }
     var h = x === 'home' ? '' : '#' + encodeURIComponent(x);
     if (!fromHash && location.hash !== h) history.pushState(null, '', h || location.pathname);
@@ -240,12 +255,13 @@
     $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
     on('ham', function () { S.menu = !S.menu; render(); });
+    on('staleAgain', function () { load(); });
     on('supExit', exitSupport); on('supFix', toggleFix);
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
     on('out', function () {
-      var out = function () { if (window.FxGlobals) FxGlobals.close(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); S.support = null; S.home = null; S.data = null; S.view = 'signin'; S.email = ''; render(); };
+      var out = function () { if (window.FxGlobals) FxGlobals.close(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); S.support = null; S.home = null; S.data = null; S.stale = false; loadSeq++; clearTimers(); S.view = 'signin'; S.email = ''; render(); };
       if (S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('signout', out)) return;
       out();
     });
@@ -275,6 +291,7 @@
     if (window.FxGlobals && FxGlobals.dirty() && !confirm('You have unsaved Globals changes. Leave them?')) return;
     if (window.FxGlobals) FxGlobals.close();
     var keep = S.support ? S.home : S.data;
+    loadSeq++; clearTimers(); S.stale = false; S.refreshFail = '';          // a Home refresh still on its way must not replace the show being supported
     FxApi.setSupport({ show: show, as: email });
     S.view = 'loading'; render();
     FxApi.me().then(function (r) {
@@ -308,14 +325,41 @@
   }
   FxApi.setContext(function () { return { screen: S.support ? S.screen + ' (support)' : S.screen, step: window.FxGlobals && FxGlobals.stepName ? FxGlobals.stepName() : '' }; });
 
+  // ---------- opening the app: draw something at once, then ask the back end ----------
+  var loadSeq = 0, timers = [];
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function slowTimers() {
+    S.slow = 0; clearTimers();
+    timers.push(setTimeout(function () { S.slow = 1; if (S.view === 'loading' || S.stale) render(); }, 6000));
+    timers.push(setTimeout(function () { S.slow = 2; if (S.view === 'loading' || S.stale) render(); }, 25000));
+  }
   function load() {
+    var my = ++loadSeq, c = S.support ? null : FxApi.home.get();
+    S.refreshFail = '';
+    if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
+      S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, realRole: '' };
+      S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
+    } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
     FxApi.me().then(function (r) {
-      if (!r.ok) { S.view = 'signin'; S.err = r.signedOut ? '' : r.error; render(); return; }
+      if (my !== loadSeq) return;              // a newer Try again took over
+      clearTimers(); S.slow = 0;
+      if (!r.ok) {
+        if (S.stale && !r.signedOut) { S.refreshFail = r.error || 'Could not update.'; render(); return; }
+        S.stale = false; S.data = null; S.view = 'signin'; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop(); render(); return;
+      }
+      var was = S.stale; S.stale = false; S.refreshFail = '';
       S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role };
       if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
+      if (!S.support) FxApi.home.put(r);
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
-      S.view = 'app'; S.screen = fromHash(); render();
-      warm();
+      S.view = 'app'; if (!was) S.screen = fromHash(); else if (S.screen === 'home') S.screen = fromHash();
+      render(); warm();
+      // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
+      if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
+        if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;
+        S.data.show = x.show; FxApi.home.put(Object.assign({}, r, { show: x.show }));
+        if (S.view === 'app' && S.screen === 'home') render();
+      });
     });
   }
 
@@ -331,7 +375,10 @@
       reloaded = true; location.reload();
     });
   }
+  // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
   if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
-  window.addEventListener('beforeunload', function (e) { if (window.FxGlobals && FxGlobals.dirty()) { e.preventDefault(); e.returnValue = ''; } });
-  window.FxApp = { state: S, render: render, leave: function (to) { go(to); } };
+  window.addEventListener('beforeunload', function (e) { if (window.FxGlobals && (FxGlobals.dirty() || (FxGlobals.busy && FxGlobals.busy()))) { e.preventDefault(); e.returnValue = ''; } });
+  // The Something's wrong button hides while a window (or the tour card) is open; its own error lines keep their link.
+  try { new MutationObserver(function () { document.body.classList.toggle('winopen', !!document.querySelector('.gmodal, .orcard')); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  window.FxApp = { state: S, render: render, reload: function () { load(); }, leave: function (to) { go(to); } };
 })();
