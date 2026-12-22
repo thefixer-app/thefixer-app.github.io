@@ -186,7 +186,7 @@
     if (G.sent) return '<span class="gstat run" id="gstat" role="status">Saving…</span>';
     if (G.failMsg) return '<span class="gstat bad" id="gstat" role="alert">Not saved: ' + esc(G.failMsg) + ' What you typed is still here. <button type="button" class="wrongbtn" id="gtry">Try again</button> ' + FxReport.btn(G.failMsg) + '</span>';
     if (pending().length) return '<span class="gdirty gstat" id="gstat">● Unsaved changes</span>';
-    if (G.savedAt) return '<span class="gstat ok" id="gstat" role="status">✓ Saved at ' + esc(clock(G.savedAt)) + '</span>';
+    if (G.savedAt) return '<span class="gstat ok" id="gstat" role="status">✓ Saved at ' + esc(clock(G.savedAt)) + (G.moved ? '. ' + esc(G.moved) : '') + '</span>';
     return '<span class="gstat" id="gstat"></span>';
   }
   function barHtml() {
@@ -331,10 +331,11 @@
     var ch = changes(), base = {}, k, bad = validate(ch);
     if (bad.length) { G.error = 'Not saved: ' + bad.join('; ') + '. Nothing was sent.'; G.afterSave = ''; G.leave = ''; G.again = false; paint(); return Promise.resolve(); }
     for (k in ch) base[k] = G.base[k] === undefined ? '' : G.base[k];
-    G.error = ''; G.failMsg = ''; G.sent = JSON.parse(JSON.stringify(ch)); G.leave = ''; G.leaveBusy = false;
+    G.error = ''; G.failMsg = ''; G.moved = ''; G.sent = JSON.parse(JSON.stringify(ch)); G.leave = ''; G.leaveBusy = false;
     if (thenLeave && G.afterSave) paint(); else refreshBar();
     var mine = G;
     return FxApi.saveGlobals(ch, base, G.newLlc).then(function (r) {
+      if (r && r.ok) budgetSync(mine);
       if (G !== mine) return;                                  // the screen was closed meanwhile
       var sent = G.sent; G.sent = null;
       if (r && r.ok && r.globals) {
@@ -350,6 +351,19 @@
       G.failMsg = (r && r.error) || 'The save did not finish.'; G.again = false; G.afterSave = ''; G.waitLeave = false;
       if (r && r.conflict) { G.failMsg = r.error; }
       if (typing()) refreshBar(); else paint();
+    });
+  }
+  // The budget lines that follow Globals get the new days and rates (typed numbers stay). Runs behind the scenes after every Globals save.
+  function budgetSync(mine) {
+    if (!FxApi.budgetSync || mine.d && mine.d.viewOnly) return;
+    if (FxApi.pre.forget) FxApi.pre.forget('budget');
+    FxApi.budgetSync().then(function (r) {
+      if (FxApi.pre.forget) FxApi.pre.forget('budget');
+      if (window.FxBudget && FxBudget.isOpen()) FxBudget.refresh(); else if (FxApi.budgetGet) FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); });
+      if (G !== mine) return;
+      G.moved = !r || !r.ok ? 'The budget lines did not update: ' + ((r && r.error) || 'try saving Globals again.') : r.locked ? '🔒 The budget is locked, so its lines did not change.'
+        : (r.moved ? r.moved + ' budget line' + (r.moved === 1 ? '' : 's') + ' now use' + (r.moved === 1 ? 's' : '') + ' the new numbers.' : '') + (r.left ? ' ' + r.left + ' kept the old number, because the sheet cannot read part of a week ("' + r.leftTo + '").' : '');
+      if (G.moved && !G.sent) refreshBar();
     });
   }
   function finishLeave(to) { var f = G.onLeave; G.leave = ''; if (f) f(to); }

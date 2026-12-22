@@ -2,7 +2,7 @@
 // The version comes from index.html (it registers sw.js?v=N), so there is only one number to change.
 var V = (/[?&]v=(\d+)/.exec(self.location.search) || [0, ''])[1];
 var CACHE = 'fx-shell-' + (V || 'x'), Q = V ? '?v=' + V : '';
-var SHELL = ['./', 'index.html', 'app.css' + Q, 'app.js' + Q, 'globals.js' + Q, 'support.js' + Q, 'api.js' + Q, 'manifest.webmanifest',
+var SHELL = ['./', 'index.html', 'app.css' + Q, 'app.js' + Q, 'globals.js' + Q, 'support.js' + Q, 'budget-math.js' + Q, 'budget.js' + Q, 'api.js' + Q, 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

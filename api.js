@@ -78,7 +78,7 @@ var FxApi = (function () {
         if (r && r.v && Number(r.v) > Number(APP)) checkNew();
         var ms = Date.now() - t0;
         if (!quiet && token()) {
-          if (ms > 8000 && r && r.ok !== false) report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
+          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
           else if (r && r._net && online()) report({ kind: 'network', message: DOWN, detail: 'action=' + action });
         }
         return r;
@@ -95,6 +95,7 @@ var FxApi = (function () {
     get: function (k) { var m = mem[memKey(k)]; return m && m.v ? m : null; },
     pending: function (k) { var m = mem[memKey(k)]; return m && !m.v ? m.p : null; },
     put: function (k, v) { mem[memKey(k)] = { p: Promise.resolve(v), v: v, at: Date.now() }; },
+    forget: function (k) { delete mem[memKey(k)]; },
     drop: function () { mem = {}; }
   };
   return {
@@ -117,6 +118,9 @@ var FxApi = (function () {
     markStep: function (step) { return call('markStep', { step: step }); },
     globalsGet: function () { return call('globalsGet'); },
     saveGlobals: function (changes, base, newLlc) { return call('saveGlobals', { changes: changes, base: base, newLlc: !!newLlc }); },
+    budgetGet: function () { return call('budgetGet'); },
+    saveBudget: function (changes) { return call('saveBudget', { changes: changes }); },
+    budgetSync: function () { return call('budgetSync'); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },
     locationPreview: function (to) { return call('locationPreview', { to: to }); },

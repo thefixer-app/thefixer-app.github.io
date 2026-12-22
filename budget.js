@@ -1,0 +1,345 @@
+// The Fixer - Budget screen, first part (Change 636): General Info (read) and the budget sheet (see, edit, save).
+// Real data only. The show file stays the budget: totals are worked out here while someone types (budget-math.js) and checked against the sheet after every load and save.
+(function () {
+  'use strict';
+  var M = window.FxBudgetMath, NS = 'Not set yet', NEXT = '<span class="bnext">Coming next</span>';
+  var SECS = ['Above the line', 'Production', 'Post', 'Other'], UNITS = ['Daily', 'Weekly', 'Flat', 'Custom'];
+  var STEPS = ['General', 'Uploads', 'Cast & extras', 'Locations', 'Flags', 'Fringes', 'Print & approve'];
+  var LOCK = '🔒 This budget is approved. Ask the Studio to unlock it.';
+  var KEY = { amt: 'a', unit: 'u', x: 'x', rate: 'f', desc: 'd' };
+  var BIT = { amt: 1, unit: 2, x: 4, rate: 8, desc: 16, f: 32, i: 64 };
+  var B = null, host = null;
+
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function copy(x) { return JSON.parse(JSON.stringify(x)); }
+  function money(n) { n = Math.round((n || 0) * 100) / 100; if (Object.is(n, -0)) n = 0; var whole = Math.abs(n - Math.round(n)) < 0.001; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(p) { return (Math.round(p * 10000) / 100) + '%'; }
+  function phone() { return !!(window.matchMedia && matchMedia('(max-width:700px)').matches); }
+  function clock(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+
+  // ---- Globals labels: "Pro Day - 6", "Crew Head Daily - $300". Screen names: Crew Key = sheet "Crew Head", Crew 2nd = sheet "Crew Key". ----
+  function part(l) { var i = String(l).lastIndexOf(' - '); return i > 0 && /^\$?[\d.,]+$/.test(String(l).slice(i + 3).trim()) ? { n: String(l).slice(0, i).trim(), v: String(l).slice(i + 3).trim() } : null; }
+  function dayText(l) { var p = part(l); if (!p) return String(l); var w = /week/i.test(p.n) ? 'week' : 'day'; return p.v + ' ' + w + (Number(p.v) === 1 ? '' : 's'); }
+  function screenName(n) { return String(n).replace(/^Crew Key\b/i, 'Crew 2nd').replace(/^Crew Head\b/i, 'Crew Key').replace(/^ACTOR LEAD\b/, 'Lead actor').replace(/^ACTOR EXTRA\b/, 'Extra').replace(/^ACTOR\b/, 'Actor').replace(/\bDAILY$/, 'Daily').replace(/\bWEEKLY$/, 'Weekly'); }
+  function stem(n) { return String(n).replace(/\s+(Prep|Daily|Weekly|Wrap|Post)$/i, ''); }
+  function phaseKey(p) { p = String(p || '').toLowerCase(); return /^prep/.test(p) ? 'prep' : /^wrap/.test(p) ? 'wrap' : /^pro/.test(p) ? 'pro' : ''; }
+  function dayFor(w) {                              // the Globals days this line would follow ('' when there is no such choice)
+    var ph = phaseKey(w.p), un = w.u === 'Daily' ? 'day' : w.u === 'Weekly' ? 'week' : ''; if (!ph || !un || w.k === 'C') return '';
+    var l = B.d.g.days.filter(function (x) { return part(x) && part(x).n.toLowerCase() === ph + ' ' + un; })[0] || '';
+    return l && !/\d\.\d+$/.test(l) ? l : '';       // part of a week cannot be read by the sheet
+  }
+  function rateFor(w, tier) {
+    if (!tier || (w.u !== 'Daily' && w.u !== 'Weekly')) return '';
+    var want = w.u === 'Weekly' ? ['weekly'] : phaseKey(w.p) === 'prep' ? ['prep', 'daily', ''] : ['daily', ''];
+    for (var i = 0; i < want.length; i++) { var l = B.d.g.rates.filter(function (x) { return part(x).n.toLowerCase() === (tier + (want[i] ? ' ' + want[i] : '')).toLowerCase(); })[0]; if (l) return l; }
+    return '';
+  }
+  function tiers() { var o = []; B.d.g.rates.forEach(function (l) { var s = stem(part(l).n); if (o.indexOf(s) < 0) o.push(s); }); return o; }
+  function tierOf(g) { var t = ''; g.lines.forEach(function (w) { var p = typeof w.f === 'string' && part(w.f); if (p && !t) t = stem(p.n); }); return t || B.tier[g.id] || ''; }
+
+  // ---- the model: B.srv = what the sheet holds, B.d = the same with what was typed ----
+  function find(d, t, r) { var L = d.tabs[t]._by; if (!L) { L = {}; d.tabs[t].rows.forEach(function (w) { L[w.r] = w; }); Object.defineProperty(d.tabs[t], '_by', { value: L, enumerable: false }); } return L[r]; }
+  function get(w, f) { if (!w) return ''; if (KEY[f]) { var v = w[KEY[f]]; return v === undefined ? '' : v; } return !!((f.charAt(0) === 'f' ? w.t : w.i) >> +f.slice(1) & 1); }
+  function put(w, f, v) { if (KEY[f]) { w[KEY[f]] = v; return; } var k = f.charAt(0) === 'f' ? 't' : 'i', b = 1 << +f.slice(1); w[k] = v ? w[k] | b : w[k] & ~b; }
+  function same(a, b) { return typeof a === 'boolean' || typeof b === 'boolean' ? !!a === !!b : a !== '' && b !== '' && !isNaN(a) && !isNaN(b) ? Number(a) === Number(b) : String(a) === String(b); }
+  function keys() { return Object.keys(B.edits); }
+  function pending() { return B ? keys().filter(function (k) { return !(B.sent && k in B.sent && same(B.sent[k], B.edits[k])); }) : []; }
+  function dirty() { return pending().length > 0; }
+  function busy() { return !!(B && B.sent); }
+  function editable() { return !!(B && B.d && B.d.canEdit && !phone()); }
+  function set(t, r, f, v) {
+    var w = find(B.d, t, r), k = t + '|' + r + '|' + f, s = find(B.srv, t, r); if (!w || !editable() || !((w.e || 0) & (BIT[f] || BIT[f.charAt(0)]))) return;
+    if (!(k in B.base)) B.base[k] = get(s, f);
+    put(w, f, v);
+    if (same(v, B.base[k]) && !(B.sent && k in B.sent)) { delete B.edits[k]; delete B.base[k]; } else B.edits[k] = v;
+    calc();
+  }
+  function model(d) { return { tabs: d.tabs, fr: d.g.fr, top: d.top, fx: d.g.fx }; }
+  function calc() { B.c = M.compute(model(B.d)); }
+  var AGAIN = [4000, 8000, 15000, 30000];
+  function check(wait) {                                 // the page's maths against the sheet's own numbers
+    B.c0 = M.compute(model(B.srv)); B.bad = M.compare(model(B.srv), B.c0);
+    if (!B.bad.length) { if (B.settle) B.savedNote = 'Totals match the sheet.'; B.settle = 0; B.badSig = ''; return; }
+    if (wait) B.settle = 1;                          // right after a save the sheet is still working its totals out: show ours, ask again a few times, only then call it a problem
+    if (B.settle && B.settle <= AGAIN.length) { var mine = B, my = B.settle++; B.bad = []; B.savedNote = 'Checking the totals with the sheet…'; setTimeout(function () { if (B === mine && !B.sent && B.settle === my + 1) refresh(); }, AGAIN[my - 1]); return; }
+    B.settle = 0; B.savedNote = '';
+    var txt = B.bad.slice(0, 5).map(function (x) { return x.what + ': page ' + x.page.toFixed(2) + ', sheet ' + x.sheet.toFixed(2); }).join('; ');
+    if (txt !== B.badSig) { B.badSig = txt; FxApi.reportProblem({ kind: 'totals', message: 'A budget total on the page differs from the sheet', detail: B.bad.length + ' differ. ' + txt }); }
+  }
+  // what to show: the sheet's number, moved by what was typed since (so when nothing is typed it is exactly the sheet's)
+  function shown(now, before, sheet) { if (B.settle) return now || 0; return (now || 0) + ((typeof sheet === 'number' ? sheet : 0) - (before || 0)); }
+  function num(id) {
+    var p = id.split(':'), c = B.c, c0 = B.c0, t = +p[1], r = +p[2], s = p[0], v;
+    if (s === 'G' || s === 'H' || s === 'L') { var K = s === 'G' ? 'G' : 'H'; v = shown(+c.tabs[t][K][r] || 0, +c0.tabs[t][K][r] || 0, find(B.srv, t, r)[K]); return money(s === 'L' ? v * B.d.g.fx : v); }
+    if (s === 'g' || s === 'gl') { v = groupTotal(t, r); return money(s === 'gl' ? v * B.d.g.fx : v); }
+    if (s === 'gi') return incText(groupOf(t, r));
+    if (s === 'gf') return frText(groupOf(t, r));
+    if (s === 'c' || s === 'cl') { v = catTotal(p[1]); return money(s === 'cl' ? v * B.d.g.fx : v); }
+    if (s === 'ci') { v = catInc(p[1]); return v ? money(v) : ''; }
+    if (s === 's' || s === 'sl') { v = shown(c.sec[t], c0.sec[t], B.srv.top.secs[t]); return money(s === 'sl' ? v * B.d.g.fx : v); }
+    if (s === 'si') { v = 0; B.srv.top.cats.forEach(function (x) { if (x.sec === t) v += catInc(x.c); }); return v ? money(v) : ''; }
+    if (s === 'T' || s === 'TL') { v = shown(c[p[1]], c0[p[1]], B.srv.top[p[1]]); if (p[1] === 'less') v = -v; return money(s === 'TL' ? v * B.d.g.fx : v); }
+    return '';
+  }
+  function catTotal(code) { var x = B.srv.top.cats.filter(function (q) { return q.c === code; })[0]; return shown(B.c.cats[code], B.c0.cats[code], x && x.v); }
+  function catInc(code) { var k = code.slice(0, 2), x = B.srv.top.cats.filter(function (q) { return q.c === code; })[0]; return shown(B.c.inc[k], B.c0.inc[k], x && x.i); }
+  function groupOf(t, r) { return B.groups[t + ':' + r]; }
+  function groupTotal(t, r) { var v = 0; groupOf(t, r).tot.forEach(function (w) { v += shown(+B.c.tabs[t].H[w.r] || 0, +B.c0.tabs[t].H[w.r] || 0, find(B.srv, t, w.r).H); }); return v; }
+  function marks(g, k) { var L = g.all.filter(function (w) { return w[k] !== undefined && (k === 't' || w.h); }), any = 0, all = -1; L.forEach(function (w) { any |= w[k]; all &= w[k]; }); return { rows: L, any: any, all: L.length ? all : 0 }; }
+  function frText(g) { var m = marks(g, 't'), n = 0, p = 0; B.d.g.fr.forEach(function (f, i) { if (m.any >> i & 1) { n++; p += f.p; } }); return n ? n + ' fringe' + (n > 1 ? 's' : '') + ' · ' + pct(p) : 'No fringes'; }
+  function incText(g) { var inc = B.d.tabs[g.t].inc, m = marks(g, 'i'), p = 0, v = 0; inc.forEach(function (q, i) { if (m.any >> i & 1) p += q; }); g.all.forEach(function (w) { v += +B.c.tabs[g.t].S[w.r] || 0; }); return m.any ? pct(p) + ' · ' + money(v) : 'No incentive'; }
+
+  // section > category > sub-category > lines, in the sheet's own order
+  function outline() {
+    B.groups = {}; B.cats = [[], [], [], []];
+    B.d.tabs.forEach(function (tab, t) {
+      var cat = null, g = null;
+      tab.rows.forEach(function (w) {
+        if (w.cat) { cat = { t: t, code: w.c, name: w.d, groups: [], fr: [], total: null }; B.cats[t].push(cat); g = null; return; }
+        if (!cat) return;
+        if (w.l) { cat.total = w; return; }
+        if (/^f\d$/.test(w.k || '')) { cat.fr.push(w); return; }
+        if (/^\d{4}$/.test(w.c) && /99$/.test(w.c)) { if (w.k && (w.a !== undefined && w.h)) cat.fr.push(w); return; }
+        if (!g || /^\d{4}$/.test(w.c) || w.c.slice(0, 4) !== g.code) { g = { id: t + ':' + w.r, t: t, r: w.r, code: w.c.slice(0, 4), name: w.d, head: w, all: [], lines: [], tot: [] }; cat.groups.push(g); B.groups[g.id] = g; }
+        g.all.push(w); if (w.k) g.lines.push(w); if (w.h) g.tot.push(w);
+      });
+    });
+    Object.keys(B.groups).forEach(function (k) { var q = B.groups[k]; if (q.head.h) q.tot = [q.head]; });      // the head row already adds its lines up
+  }
+
+  // ---- drawing ----
+  function n(id, cls) { return '<span class="bn ' + (cls || '') + '" data-n="' + id + '">' + esc(num(id)) + '</span>'; }
+  function tri(open) { return '<i class="btri">' + (open ? '▾' : '▸') + '</i>'; }
+  function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+  function amountCell(t, w, ed) {
+    var p = typeof w.a === 'string' && part(w.a), sug = dayFor(w), a = ' data-e="' + t + '|' + w.r + '|amt"', id = t + '|' + w.r + '|amt';
+    if (p) return ed & 1 ? '<button type="button" class="bglob" data-own="' + id + '" title="Follows Globals (' + esc(p.n) + '). Click to type your own.">🌐 ' + esc(dayText(w.a)) + '</button>' + pick(t, w, 'amt')
+      : '<span class="bglob ro">🌐 ' + esc(dayText(w.a)) + '</span>';
+    var v = w.a === undefined ? '' : w.a, hand = sug && w.f !== undefined && w.f !== '' && w.f !== 0 && !same(v, part(sug).v), badge = hand ? '<i class="bhand" title="Days by hand · Globals ' + esc(part(sug).v) + '">✋</i>' : '';
+    if (!(ed & 1)) return '<span>' + esc(v) + '</span>' + badge;
+    if (w.k === 'N') return '<span title="This line only works with a Globals choice.">' + esc(v) + '</span>' + pick(t, w, 'amt', 1);
+    return '<input class="bin sm" inputmode="decimal"' + a + ' value="' + esc(v) + '" aria-label="Amount">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(dayText(sug)) + '">🌐 ' + esc(part(sug).v) + '</button>' : w.k !== 'C' ? pick(t, w, 'amt') : '');
+  }
+  function rateCell(t, w, ed, tier) {
+    var p = typeof w.f === 'string' && part(w.f), sug = rateFor(w, tier), id = t + '|' + w.r + '|rate';
+    if (p) return ed & 8 ? '<button type="button" class="bglob" data-own="' + id + '" title="Follows Globals (' + esc(screenName(p.n)) + '). Click to type your own.">🌐 ' + esc(p.v) + '</button>' + pick(t, w, 'rate') : '<span class="bglob ro" title="' + esc(screenName(p.n)) + '">🌐 ' + esc(p.v) + '</span>';
+    var v = w.f === undefined ? '' : w.f, hand = sug && v !== '' && v !== 0 && !same(v, M.value(part(sug).v)), badge = hand ? '<i class="bhand" title="Rate by hand · Globals ' + esc(part(sug).v) + '">✋</i>' : '';
+    if (!(ed & 8)) return '<span>' + (v === '' ? '' : esc(money(+v))) + '</span>' + badge;
+    return '<input class="bin" inputmode="decimal" data-e="' + id + '" value="' + esc(v) + '" placeholder="$" aria-label="Rate">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(screenName(part(sug).n)) + '">🌐 ' + esc(part(sug).v) + '</button>' : pick(t, w, 'rate'));
+  }
+  function pick(t, w, f, wide) {                    // the list of Globals choices
+    var L = f === 'amt' ? B.d.g.days.map(function (l) { return [l, part(l).n + ' · ' + dayText(l)]; }) : B.d.g.rates.map(function (l) { return [l, screenName(part(l).n) + ' · ' + part(l).v]; });
+    L = L.filter(function (o) { return f !== 'amt' || !/\d\.\d+$/.test(o[0]); });
+    return '<span class="bpick' + (wide ? ' wide' : '') + '" title="Choose from Globals">' + (wide ? '🌐 Choose' : '▾') + '<select data-e="' + t + '|' + w.r + '|' + f + '" aria-label="Choose from Globals">' + opts([['', 'Choose from Globals']].concat(L), get(w, f)) + '</select></span>';
+  }
+  function lineHtml(t, w, g, tier) {
+    var ed = editable() ? w.e || 0 : 0, id = t + '|' + w.r + '|', b = !/^\d{4}(-\d{2})?$/.test(w.c);
+    return '<div class="brow bline' + (w.s === 'OV' ? ' bov' : '') + '" data-row="' + t + '|' + w.r + '"><span class="bcode">' + esc(w.c) + '</span>' +
+      '<span class="bdesc">' + (ed & 16 ? '<input class="bin" data-e="' + id + 'desc" value="' + esc(w.d) + '" maxlength="120" aria-label="Description">' : esc(String(w.d || '').trim())) + (w.s === 'OV' ? '<i class="btag">Set by the Studio</i>' : b ? '<i class="btag">Breakage</i>' : '') + '</span>' +
+      '<span>' + esc(w.p || '') + '</span><span class="bcell">' + amountCell(t, w, ed) + '</span>' +
+      '<span>' + (ed & 2 ? '<select class="bin" data-e="' + id + 'unit" aria-label="Unit">' + opts((UNITS.indexOf(w.u || '') < 0 ? [[w.u || '', w.u || '—']] : []).concat(UNITS.map(function (u) { return [u, u]; })), w.u || '') + '</select>' : esc(w.u || '')) + '</span>' +
+      '<span>' + (ed & 4 ? '<input class="bin" inputmode="decimal" data-e="' + id + 'x" value="' + esc(w.x === undefined ? '' : w.x) + '" aria-label="X">' : esc(w.x === undefined ? '' : w.x)) + '</span>' +
+      '<span class="bcell">' + rateCell(t, w, ed, tier) + '</span>' + n('G:' + t + ':' + w.r) + (w.h && g.tot.length > 1 ? n('H:' + t + ':' + w.r) + n('L:' + t + ':' + w.r, 'bloc') : '<span></span><span></span>') + '<span></span><span></span></div>';
+  }
+  function tickList(g, k) {
+    var m = marks(g, k), ed = editable() && m.rows.some(function (w) { return w.e & (k === 't' ? 32 : 64); });
+    var L = k === 't' ? B.d.g.fr.map(function (f, i) { return { i: i, n: f.n, p: f.p }; }) : B.d.tabs[g.t].names.map(function (x, i) { return { i: i, n: x, p: B.d.tabs[g.t].inc[i] }; });
+    L = L.filter(function (o) { return (o.n && (k === 't' || o.p)) || m.any >> o.i & 1; });
+    return '<div class="bticks" role="group" aria-label="' + (k === 't' ? 'Fringes' : 'Incentives') + ' for ' + esc(g.name) + '"><b>' + (k === 't' ? 'Fringes' : 'Incentives') + '</b>' + L.map(function (o) {
+      var on = m.all >> o.i & 1, some = !on && m.any >> o.i & 1;
+      return '<label class="btick' + (on || some ? ' on' : '') + '"><input type="checkbox" data-t="' + g.id + '|' + (k === 't' ? 'f' : 'i') + o.i + '"' + (on ? ' checked' : '') + (some ? ' data-some="1"' : '') + (ed ? '' : ' disabled') + '> ' + esc(o.n || 'Fringe ' + (o.i + 1)) + ' <em>' + pct(o.p) + '</em>' + (some ? ' <em>(some lines)</em>' : '') + '</label>';
+    }).join('') + '</div>';
+  }
+  function groupHtml(g) {
+    var op = !!B.open['g' + g.id], h = '', id = g.t + ':' + g.r, tier = tierOf(g), hasF = marks(g, 't').rows.length, hasI = marks(g, 'i').rows.length;
+    var tierable = editable() && g.lines.some(function (w) { return w.e & 8 && phaseKey(w.p) && (w.u === 'Daily' || w.u === 'Weekly'); });
+    h = '<div class="brow bsub"><span class="bcode">' + esc(g.code) + '</span><button type="button" class="bname" data-o="g' + g.id + '" aria-expanded="' + op + '">' + tri(op) + esc(String(g.name || '').trim()) + (g.head.s === 'OV' ? '<i class="btag">Set by the Studio</i>' : '') + '</button>' +
+      '<span class="btier">' + (op && tierable ? '<select class="bin" data-tier="' + g.id + '" aria-label="Globals rates for ' + esc(g.name) + '">' + opts([['', '🌐 Rates from Globals…']].concat(tiers().map(function (s) { return [s, '🌐 ' + screenName(s) + ' rates']; })), tier) + '</select>' : tier ? '<i class="btag">🌐 ' + esc(screenName(tier)) + ' rates</i>' : '') + '</span>' +
+      n('g:' + id, 'bt') + n('gl:' + id, 'bloc') +
+      (hasF ? '<button type="button" class="bpill" data-o="f' + g.id + '" data-n="gf:' + id + '">' + esc(frText(g)) + '</button>' : '<span class="bdash">—</span>') +
+      (hasI ? '<button type="button" class="bpill inc" data-o="i' + g.id + '" data-n="gi:' + id + '">' + esc(incText(g)) + '</button>' : '<span class="bdash">—</span>') + '</div>';
+    if (B.open['f' + g.id] && hasF) h += tickList(g, 't');
+    if (B.open['i' + g.id] && hasI) h += tickList(g, 'i');
+    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() ? '<div class="badd"><button type="button" class="gback" disabled>+ Add a line to ' + esc(String(g.name || '').trim()) + '</button>' + NEXT + '</div>' : '');
+    return h;
+  }
+  function catHtml(c) {
+    var op = !!B.open['c' + c.code], fo = !!B.open['x' + c.code];
+    var h = '<div class="brow bcat"><span class="bcode">' + esc(c.code) + '</span><button type="button" class="bname" data-o="c' + c.code + '" aria-expanded="' + op + '">' + tri(op) + esc(c.name) + '</button><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
+    if (!op) return h;
+    h += c.groups.map(groupHtml).join('');
+    if (c.fr.length) {
+      h += '<div class="brow bfr"><span class="bcode">' + c.code.slice(0, 2) + '99</span><button type="button" class="bname" data-o="x' + c.code + '" aria-expanded="' + fo + '">' + tri(fo) + 'Fringes · from the ticked boxes</button><span class="bgap"></span>' + '<span class="bn bt" data-fr="' + c.t + '|' + c.code + '">' + esc(frTotal(c)) + '</span><span></span><span></span><span></span></div>';
+      if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">ON TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
+    }
+    return h + '<div class="brow bctot"><span></span><span class="bname">' + esc(c.name) + ' TOTAL</span><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
+  }
+  function frTotal(c) { var v = 0; c.fr.forEach(function (w) { v += +B.c.tabs[c.t].H[w.r] || 0; }); return money(v); }
+  function sheetHtml() {
+    var loc = B.d.g.cur || 'LOCAL', h = '<div class="brow bhead"><span>CODE</span><span>DESCRIPTION</span><span>PHASE</span><span>AMOUNT</span><span>UNIT</span><span>X</span><span>RATE</span><span class="bn">SUB-TOTAL</span><span class="bn">TOTAL</span><span class="bn">' + esc(loc) + '</span><span>FRINGES</span><span>INCENTIVE</span></div>';
+    SECS.forEach(function (s, i) {
+      var op = !!B.open['s' + i];
+      h += '<div class="brow bsec"><button type="button" class="bname" data-o="s' + i + '" aria-expanded="' + op + '">' + tri(op) + esc(s.toUpperCase()) + '</button><span class="bgap"></span>' + n('s:' + i, 'bt') + n('sl:' + i, 'bloc') + '<span></span>' + n('si:' + i, 'binc') + '</div>';
+      if (op) h += B.cats[i].map(catHtml).join('');
+    });
+    var rec = function (lab, a, b, cls) { return '<div class="brow brec ' + (cls || '') + '"><span class="bname">' + lab + '</span><span class="bgap"></span>' + a + b + '<span></span><span></span></div>'; };
+    var ct = B.d.top.cont;
+    h += '<div class="bsp"></div>' + SECS.map(function (s, i) { return rec(esc(s), n('s:' + i, 'bt'), n('sl:' + i, 'bloc')); }).join('') +
+      rec('7000 Contingency', '<span class="bn bt">' + (ct === '' ? NS : money(ct)) + '</span>', '<span class="bn bloc">' + (ct === '' ? '' : money(ct * B.d.g.fx)) + '</span>') +
+      rec('BUDGET TOTAL', n('T:total', 'bt'), n('TL:total', 'bloc'), 'big') + rec('Less anticipated incentives', n('T:less', 'bt'), n('TL:less', 'bloc'), 'inc') + rec('NET AFTER INCENTIVES', n('T:grand', 'bt'), n('TL:grand', 'bloc'), 'big');
+    return '<div class="btools"><button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button></div>' +
+      (phone() && B.d.canEdit ? '<div class="gnote2">You can read the budget here. To change it, use a laptop or tablet.</div>' : '') +
+      '<div class="bsheet" id="bsheet" tabindex="0" aria-label="Budget sheet"><div class="bgrid">' + h + '</div></div>';
+  }
+  function box(l, v) { return '<div class="gbox"><span class="gl">' + esc(l) + '</span><strong>' + esc(v === '' || v == null ? NS : v) + '</strong></div>'; }
+  function generalHtml() {
+    var q = FxApi.pre.get('globals'), g = q && q.v, o = g ? g.overview : {}, f = B.d.g, un = [], load = !g ? 'Loading…' : '';
+    if (g) (g.unions.local || []).concat(g.unions.us || []).forEach(function (u) { if (u.on) un.push(u.name); });
+    var pills = '<div class="gpills">' + STEPS.map(function (s, i) { return '<button type="button" class="gpill' + (i === B.step ? ' on' : '') + '" data-bs="' + i + '">' + esc(s) + '</button>'; }).join('') + '</div>';
+    if (B.step) return pills + '<div class="gcard"><h2>' + esc(STEPS[B.step]) + '</h2><p class="gp">' + esc({ 1: 'Upload the script or a Movie Magic file.', 2: 'The cast and extras found in the script.', 3: 'The locations found in the script.', 4: 'Things to look at before the budget goes for approval.', 5: 'Choose the fringes and build the budget from Globals and the script.', 6: 'Print the budget and send it for approval.' }[B.step]) + '</p><div>' + NEXT + '</div></div>';
+    return pills + '<div class="gcard"><h2>General</h2><div class="gg">' + '<div class="gbox btotal"><span class="gl">BUDGET TOTAL</span><strong>' + n('T:total') + '</strong><span class="sub">' + n('TL:total') + ' ' + esc(f.cur) + '</span></div>' +
+      '<div class="gbox"><span class="gl">ANTICIPATED INCENTIVES</span><strong>' + n('T:less') + '</strong></div><div class="gbox"><span class="gl">NET AFTER INCENTIVES</span><strong>' + n('T:grand') + '</strong></div></div>' +
+      '<div class="gg">' + box('Location', f.loc) + box('Start', load || o.start) + box('End', load || o.end) + f.days.map(function (l) { return box(part(l).n.replace(/^Pro\b/, 'Production').replace(/D(ay)$|W(eek)$/, function (x) { return x.toLowerCase(); }) + 's', part(l).v); }).join('') + box('Unions', load || un.join(' · ')) + box('Currency', f.cur ? f.cur + ' · 1 USD = ' + Math.round(f.fx * 10000) / 10000 : '') + box('Status', B.d.locked ? 'Approved and locked' : B.d.top.status) + '</div>' +
+      '<h2>Rates</h2><div class="gg">' + f.rates.map(function (l) { return box(screenName(part(l).n), part(l).v); }).join('') + '</div>' +
+      '<h2>Fringes</h2><div class="gg">' + f.fr.filter(function (x) { return x.n; }).map(function (x) { return box(x.n, pct(x.p)); }).join('') + '</div>' +
+      '<div class="gbar"><button type="button" class="gsave" id="bGlob">Change in Globals</button></div></div>';
+  }
+  function statusHtml() {
+    if (B.sent) return '<span class="gstat run" role="status">Saving…</span>';
+    if (B.fail) return '<span class="gstat bad" role="alert">Not saved: ' + esc(B.fail) + ' What you typed is still here. ' + (B.conflict ? '<button type="button" class="wrongbtn" id="bReload">Reload the budget</button> ' : '<button type="button" class="wrongbtn" id="bTry">Try again</button> ') + FxReport.btn(B.fail) + '</span>';
+    if (dirty()) return '<span class="gdirty gstat">● Unsaved changes</span>';
+    if (B.savedAt) return '<span class="gstat ok" role="status">✓ Saved at ' + esc(clock(B.savedAt)) + (B.savedNote ? '. ' + esc(B.savedNote) : '') + '</span>';
+    return '<span class="gstat"></span>';
+  }
+  function barHtml() { return '<div class="gbar">' + (B.err ? '<div class="gerr" role="alert">' + esc(B.err) + '</div>' : '') + statusHtml() + (B.d.canEdit && !phone() ? '<button type="button" class="gsave" id="bSave"' + (dirty() ? '' : ' disabled') + '>' + (busy() && dirty() ? 'Save next' : 'Save budget') + '</button>' : '') + '</div>'; }
+  function modal() {
+    if (!B.leave) return '';
+    return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="' + (B.leaveBusy ? 'A save is still running' : 'Save your budget first?') + '">' + (B.leaveBusy ? '<strong>A save is still running</strong><p>Your changes are being saved right now. If you leave before it finishes, it may not be saved.</p><div class="gdbtn"><button id="lvWait" class="gsave">Wait for it</button><button id="lvGo" class="gback">Leave anyway</button></div>'
+      : '<strong>Save your budget first?</strong><p>You changed the budget but have not saved.</p><div class="gdbtn"><button id="lvSave" class="gsave">Save and go</button><button id="lvDrop" class="gback">Don\'t save</button><button id="lvStay" class="gback">Stay here</button></div>') + '</div></div>';
+  }
+  function view() {
+    if (!B || (!B.d && !B.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your budget…</div></div>';
+    if (!B.d) return '<div class="gerr">' + esc(B.error) + ' ' + (B.notAllowed ? '' : FxReport.btn(B.error)) + '</div>' + (B.notAllowed ? '' : '<button class="bigbtn" id="bRetry">Try again</button>');
+    return '<div class="bwrap"><div class="tabs"><button class="tab' + (B.tab === 'info' ? ' on' : '') + '" data-bt="info">General Info</button><button class="tab' + (B.tab === 'sheet' ? ' on' : '') + '" data-bt="sheet">Budget</button></div>' +
+      (B.d.locked ? '<div class="gok block">' + LOCK + '</div>' : '') + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
+      (B.bad.length ? '<div class="gnote2" id="bBad">' + B.bad.length + ' total' + (B.bad.length > 1 ? 's' : '') + ' on this page did not match the sheet. The sheet\'s numbers are shown and the Studio has been told.</div>' : '') +
+      '<div id="bbarwrap" class="bbar">' + barHtml() + '</div>' + (B.tab === 'info' ? generalHtml() : sheetHtml()) + modal() + '</div>';
+  }
+  function paint() {
+    if (!host) return; var s = document.getElementById('bsheet'), x = s ? [s.scrollLeft, s.scrollTop] : null;
+    host.innerHTML = view(); s = document.getElementById('bsheet'); if (s && x) { s.scrollLeft = x[0]; s.scrollTop = x[1]; }
+    host.querySelectorAll('[data-some]').forEach(function (c) { c.indeterminate = true; });
+  }
+  function bar() { var w = document.getElementById('bbarwrap'); if (w) w.innerHTML = barHtml(); }
+  function numbers() {
+    if (!host) return;
+    host.querySelectorAll('[data-n]').forEach(function (e) { var v = num(e.getAttribute('data-n')); if (e.textContent !== v) e.textContent = v; });
+    host.querySelectorAll('[data-fr]').forEach(function (e) { var p = e.getAttribute('data-fr').split('|'), c = B.cats[+p[0]].filter(function (q) { return q.code === p[1]; })[0]; e.textContent = frTotal(c); });
+    bar();
+  }
+  function redrawRow(t, r) { var e = host.querySelector('[data-row="' + t + '|' + r + '"]'), g = null; Object.keys(B.groups).forEach(function (k) { if (B.groups[k].t === t && B.groups[k].lines.some(function (w) { return w.r === r; })) g = B.groups[k]; }); if (e && g) e.outerHTML = lineHtml(t, find(B.d, t, r), g, tierOf(g)); numbers(); }
+
+  // ---- typing ----
+  function clean(f, raw, w) {                        // -> {v} or {e: what is wrong}
+    if (f === 'unit') return { v: raw }; if (f === 'desc') return raw.trim() ? { v: raw.trim() } : { e: 'The description cannot be empty.' };
+    var s = String(raw).replace(/[$,\s]/g, ''); if (s === '') return { v: '' };
+    if (part(raw)) return { v: raw };
+    var v = Number(s); if (!isFinite(v) || v < 0) return { e: (f === 'amt' ? 'Amount' : f === 'x' ? 'X' : 'Rate') + ' must be a number.' };
+    if (f === 'amt' && w.k !== 'C' && Math.floor(v) !== v) return { e: 'Amount must be a whole number. Put the part in X instead (for half, X = 0.5).' };
+    if (f === 'amt' && w.k !== 'C' && v >= 1000 && /#,##0/.test(w.cf || '')) return { e: 'Amount must be under 1,000 on this line. Use X for more.' };
+    return { v: f === 'amt' && typeof w.a === 'string' && !part(w.a) ? s : v };
+  }
+  function onType(e) {
+    var el = e.target, d = el.getAttribute && el.getAttribute('data-e'); if (!d) return;
+    var p = d.split('|'), t = +p[0], r = +p[1], w = find(B.d, t, r), sel = el.tagName === 'SELECT', q = clean(p[2], el.value, w);
+    if (sel && e.type === 'input') return;
+    if (sel && p[2] !== 'unit' && !el.value) return;
+    el.classList.toggle('bbad', !!q.e);
+    if (q.e) { B.err = q.e + ' Not counted until it is fixed.'; B.badKey = d; bar(); return; }
+    if (B.badKey === d) { B.err = ''; B.badKey = ''; }
+    set(t, r, p[2], q.v);
+    if (e.type === 'change') redrawRow(t, r); else numbers();
+  }
+  function onTick(el) {
+    var p = el.getAttribute('data-t').split('|'), g = B.groups[p[0]], f = p[1], k = f.charAt(0) === 'f' ? 't' : 'i';
+    marks(g, k).rows.forEach(function (w) { set(g.t, w.r, f, el.checked); }); paint();
+  }
+  function onClick(e) {
+    var el = e.target.closest ? e.target.closest('button,[data-o]') : null; if (!el || !B || !host.contains(el)) return;
+    var a = function (x) { return el.getAttribute(x); }, q;
+    if (a('data-o')) { B.open[a('data-o')] = !B.open[a('data-o')]; paint(); return; }
+    if (a('data-bt')) { B.tab = a('data-bt'); paint(); return; }
+    if (a('data-bs')) { B.step = +a('data-bs'); paint(); return; }
+    if ((q = a('data-own'))) { q = q.split('|'); var w = find(B.d, +q[0], +q[1]); if (q[2] === 'amt' && w.k === 'N') { B.err = 'This line only works with a Globals choice. Pick one from the ▾ list.'; bar(); return; } set(+q[0], +q[1], q[2], M.value(part(get(w, q[2])).v)); redrawRow(+q[0], +q[1]); var i = host.querySelector('input[data-e="' + q.join('|') + '"]'); if (i) { i.focus(); i.select(); } return; }
+    if ((q = a('data-use'))) { q = q.split('|'); var w2 = find(B.d, +q[0], +q[1]), g = Object.keys(B.groups).map(function (k) { return B.groups[k]; }).filter(function (x) { return x.lines.indexOf(w2) >= 0; })[0]; set(+q[0], +q[1], q[2], q[2] === 'amt' ? dayFor(w2) : rateFor(w2, tierOf(g))); redrawRow(+q[0], +q[1]); return; }
+    switch (el.id) {
+      case 'bOpen': SECS.forEach(function (_, i) { B.open['s' + i] = true; B.cats[i].forEach(function (c) { B.open['c' + c.code] = B.open['x' + c.code] = true; c.groups.forEach(function (x) { B.open['g' + x.id] = true; }); }); }); paint(); break;
+      case 'bClose': B.open = {}; paint(); break;
+      case 'bSave': case 'bTry': save(); break;
+      case 'bReload': reload(); break;
+      case 'bRetry': open(host); break;
+      case 'bGlob': if (window.FxApp) window.FxApp.leave('Globals'); break;
+      case 'lvSave': B.after = B.leave; B.leave = ''; save(); paint(); break;
+      case 'lvDrop': var to = B.leave; B.leave = ''; B.d = copy(B.srv); B.edits = {}; B.base = {}; B.fail = ''; finish(to); break;
+      case 'lvStay': case 'lvWait': B.leave = ''; B.leaveBusy = false; paint(); break;
+      case 'lvGo': var t2 = B.leave; B.leave = ''; B.leaveBusy = false; finish(t2); break;
+    }
+  }
+  function onChange(e) {
+    var el = e.target, id = el.getAttribute('data-tier');
+    if (el.hasAttribute('data-t')) return onTick(el);
+    if (id !== null) { var g = B.groups[id]; B.tier[id] = el.value; if (el.value) g.lines.forEach(function (w) { var l = phaseKey(w.p) && rateFor(w, el.value); if (l && w.e & 8) set(g.t, w.r, 'rate', l); }); paint(); return; }
+    onType(e);
+  }
+
+  // ---- load, save ----
+  function take(d, wait) { B.srv = d; B.d = copy(d); keys().forEach(function (k) { var p = k.split('|'), w = find(B.d, +p[0], +p[1]); if (w) put(w, p[2], B.edits[k]); }); outline(); check(wait); calc(); }
+  function typing() { var a = document.activeElement; return !!(a && host && host.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
+  function show() { if (typing()) numbers(); else paint(); }
+  function save() {
+    if (!B || !B.d.canEdit) return Promise.resolve();
+    if (B.err && B.badKey) { B.after = ''; paint(); return Promise.resolve(); }
+    if (B.sent) { B.again = true; bar(); return Promise.resolve(); }
+    var L = pending(); if (!L.length) { settle(); return Promise.resolve(); }
+    B.sent = {}; L.forEach(function (k) { B.sent[k] = B.edits[k]; }); B.fail = ''; B.conflict = false; B.err = ''; bar();
+    var mine = B, ch = L.map(function (k) { var p = k.split('|'); return { t: +p[0], r: +p[1], f: p[2], c: find(B.d, +p[0], +p[1]).c, b: B.base[k], v: B.edits[k] }; });
+    return FxApi.saveBudget(ch).then(function (r) {
+      if (B !== mine) { FxApi.pre.forget('budget'); return; }
+      var sent = B.sent; B.sent = null;
+      if (r && r.ok) {
+        var d = copy(B.srv); Object.keys(r.tabs).forEach(function (t) { d.tabs[t] = r.tabs[t]; }); d.top = r.top;
+        Object.keys(sent).forEach(function (k) { var p = k.split('|'); if (same(B.edits[k], sent[k])) { delete B.edits[k]; delete B.base[k]; } else B.base[k] = get(find(d, +p[0], +p[1]), p[2]); });   // typed again meanwhile: saved next
+        B.savedNote = ''; B.settle = 0; take(d, true); FxApi.pre.put('budget', d); B.savedAt = new Date();
+        var next = B.again; B.again = false; show();
+        if ((next || B.after) && dirty()) return save();
+        settle(); return;
+      }
+      B.fail = (r && r.error) || 'The save did not finish.'; B.conflict = !!(r && r.conflict); B.again = false; B.after = '';
+      if (r && r.locked) { B.srv.locked = B.d.locked = true; B.srv.canEdit = B.d.canEdit = false; paint(); } else bar();
+    });
+  }
+  function settle() { var to = B.after; B.after = ''; if (to && !dirty() && !B.fail) finish(to); else bar(); }
+  function finish(to) { var f = B.onLeave; if (f) f(to); }
+  function reload() {                                // after "someone else changed": the sheet's new values become the starting point, what was typed stays
+    var mine = B; B.fail = ''; B.conflict = false; bar();
+    return FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.fail = (r && r.error) || 'The budget could not be loaded.'; bar(); return; } keys().forEach(function (k) { var p = k.split('|'); B.base[k] = get(find(r, +p[0], +p[1]), p[2]); }); FxApi.pre.put('budget', r); take(r); paint(); });
+  }
+  function refresh() { var mine = B; return FxApi.budgetGet().then(function (r) { if (!r || !r.ok) return; FxApi.pre.put('budget', r); if (B !== mine || !B || !B.d || B.sent) return; take(r); show(); }); }
+  function open(el) {
+    host = el; B = { d: null, srv: null, edits: {}, base: {}, sent: null, again: false, fail: '', conflict: false, err: '', badKey: '', error: '', open: { s0: true, s1: true, s2: true, s3: true }, tier: {}, tab: "sheet", step: 0, bad: [], badSig: '', savedAt: null, savedNote: '', settle: 0, leave: '', after: '', leaveBusy: false, onLeave: null };
+    wire();
+    var mine = B, t0 = Date.now(), first = function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; B.notAllowed = !!(r && r.notAllowed); paint(); return; } take(r); B.ms = Date.now() - t0; paint(); };
+    var g = FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }); if (g && g.then) g.then(function () { if (B === mine && B.d && B.tab === 'info') paint(); });
+    var c = FxApi.pre.get('budget'); if (c) { first(c.v); if (Date.now() - (c.at || 0) > 15000) refresh(); return; }
+    paint(); (FxApi.pre.pending('budget') || FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(first);
+  }
+  function wire() { if (host._bw) return; host._bw = 1; host.addEventListener('click', onClick); host.addEventListener('input', function (e) { if (B && !e.target.hasAttribute('data-t') && !e.target.hasAttribute('data-tier')) onType(e); }); host.addEventListener('change', function (e) { if (B) onChange(e); }); }
+  function guard(to, proceed) {
+    if (!B || !B.d || !B.d.canEdit) return true;
+    if (dirty() || B.fail) { B.leave = to; B.leaveBusy = false; B.onLeave = proceed; paint(); return false; }
+    if (B.sent) { B.leave = to; B.leaveBusy = true; B.onLeave = proceed; paint(); return false; }
+    return true;
+  }
+  window.FxBudget = { open: open, rehost: function (el) { host = el; wire(); paint(); }, guard: guard, dirty: dirty, busy: busy, pending: pending, refresh: refresh, isOpen: function () { return !!B; }, close: function () { B = null; host = null; },
+    stepName: function () { return B ? (B.tab === 'info' ? 'General Info · ' + STEPS[B.step] : 'Budget') : ''; }, _state: function () { return B; } };
+})();
