@@ -126,12 +126,13 @@
 
   function weeks(days) { var w = num(G.vals.weekLen); var n = num(days); return w && n !== null ? one(n / w) : NS; }
 
+  function contBox(o) { return '<div class="gbox"><span class="gl">Contingency</span><strong>' + esc(o.contingency || NS) + '</strong>' + (G.d.canEdit ? '<button class="glink" type="button" id="toBudget">Change it in Budget</button>' : '') + '</div>'; }
   function stepHtml() {
     var d = G.d, o = d.overview, i = G.step;
     if (i === 0) {
       return '<h2>Overview</h2><p class="gp">' + (d.canEdit && d.locations && d.locations.length ? 'You choose the location. Everything else here is set by the Executive Producer.' : 'All show and location details are set by the Executive Producer.') + '</p>' + (G.locMsg ? '<div class="gok">' + esc(G.locMsg) + '</div>' : '') + '<div class="gg">' +
         box('Movie title', o.title) + box('Type of film (from the Production Schedule)', o.typeOfFilm) + box('Production dates', (o.start && o.end) ? o.start + ' to ' + o.end : '') + box('Production days', o.days) +
-        locField(o) + box('Currency', o.currency) + box('Exchange rate', o.rate) + box('Base incentive', o.baseIncentive) + box('Contracts', o.contracts) + box('Contingency', o.contingency) + '</div>' +
+        locField(o) + box('Currency', o.currency) + box('Exchange rate', o.rate) + box('Base incentive', o.baseIncentive) + box('Contracts', o.contracts) + contBox(o) + '</div>' +
         head('APPROVERS ON THIS SHOW') + (d.approvers.length ? '<div class="gtab"><div class="gtr gth"><span>NAME</span><span>ROLE</span><span>CONTACT</span></div>' + d.approvers.map(function (a) { return '<div class="gtr"><span>' + esc(a.name) + '</span><span>' + esc(a.role) + '</span><span>' + esc(a.contact) + '</span></div>'; }).join('') + '</div>' : '<p class="gp">' + NS + '</p>');
     }
     if (i === 1) {
@@ -244,6 +245,7 @@
     var lk = document.getElementById('locKeep'); if (lk) lk.onclick = function () { G.loc = null; paint(); };
     var lc = document.getElementById('locClose'); if (lc) lc.onclick = function () { G.loc = null; paint(); };
     var la = document.getElementById('locAgain'); if (la) la.onclick = locAgain;
+    var tb = document.getElementById('toBudget'); if (tb) tb.onclick = function () { if (window.FxApp) window.FxApp.leave('Budget'); };
     var nl = document.getElementById('newLlc'); if (nl) nl.onclick = function () { G.newLlc = !G.newLlc; paint(); };
     var rt = document.getElementById('gretry'); if (rt) rt.onclick = function () { open(host); };
     var s = document.getElementById('lvSave'); if (s) s.onclick = function () { save(true); };

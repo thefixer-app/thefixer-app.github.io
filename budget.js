@@ -6,13 +6,14 @@
   var SECS = ['Above the line', 'Production', 'Post', 'Other'], UNITS = ['Daily', 'Weekly', 'Flat', 'Custom'];
   var STEPS = ['General', 'Uploads', 'Cast & extras', 'Locations', 'Flags', 'Fringes', 'Print & approve'];
   var LOCK = '🔒 This budget is approved. Ask the Studio to unlock it.';
-  var KEY = { amt: 'a', unit: 'u', x: 'x', rate: 'f', desc: 'd' };
-  var BIT = { amt: 1, unit: 2, x: 4, rate: 8, desc: 16, f: 32, i: 64 };
+  var KEY = { amt: 'a', unit: 'u', x: 'x', rate: 'f', desc: 'd', cont: 's' };
+  var BIT = { amt: 1, unit: 2, x: 4, rate: 8, desc: 16, f: 32, i: 64, cont: 1 };
   var B = null, host = null;
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function copy(x) { return JSON.parse(JSON.stringify(x)); }
   function money(n) { n = Math.round((n || 0) * 100) / 100; if (Object.is(n, -0)) n = 0; var whole = Math.abs(n - Math.round(n)) < 0.001; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function local(v) { return money(Math.round(v * B.d.g.fx)); }      // the local column is a guide: whole units
   function pct(p) { return (Math.round(p * 10000) / 100) + '%'; }
   function phone() { return !!(window.matchMedia && matchMedia('(max-width:700px)').matches); }
   function clock(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
@@ -38,7 +39,8 @@
   function tierOf(g) { var t = ''; g.lines.forEach(function (w) { var p = typeof w.f === 'string' && part(w.f); if (p && !t) t = stem(p.n); }); return t || B.tier[g.id] || ''; }
 
   // ---- the model: B.srv = what the sheet holds, B.d = the same with what was typed ----
-  function find(d, t, r) { var L = d.tabs[t]._by; if (!L) { L = {}; d.tabs[t].rows.forEach(function (w) { L[w.r] = w; }); Object.defineProperty(d.tabs[t], '_by', { value: L, enumerable: false }); } return L[r]; }
+  function tn(t) { return t === 'k' ? 'k' : +t; }
+  function find(d, t, r) { if (t === 'k') return d.cont; var L = d.tabs[t]._by; if (!L) { L = {}; d.tabs[t].rows.forEach(function (w) { L[w.r] = w; }); Object.defineProperty(d.tabs[t], '_by', { value: L, enumerable: false }); } return L[r]; }
   function get(w, f) { if (!w) return ''; if (KEY[f]) { var v = w[KEY[f]]; return v === undefined ? '' : v; } return !!((f.charAt(0) === 'f' ? w.t : w.i) >> +f.slice(1) & 1); }
   function put(w, f, v) { if (KEY[f]) { w[KEY[f]] = v; return; } var k = f.charAt(0) === 'f' ? 't' : 'i', b = 1 << +f.slice(1); w[k] = v ? w[k] | b : w[k] & ~b; }
   function same(a, b) { return typeof a === 'boolean' || typeof b === 'boolean' ? !!a === !!b : a !== '' && b !== '' && !isNaN(a) && !isNaN(b) ? Number(a) === Number(b) : String(a) === String(b); }
@@ -54,7 +56,7 @@
     if (same(v, B.base[k]) && !(B.sent && k in B.sent)) { delete B.edits[k]; delete B.base[k]; } else B.edits[k] = v;
     calc();
   }
-  function model(d) { return { tabs: d.tabs, fr: d.g.fr, top: d.top, fx: d.g.fx }; }
+  function model(d) { return { tabs: d.tabs, fr: d.g.fr, top: d.top, cont: d.cont, fx: d.g.fx }; }
   function calc() { B.c = M.compute(model(B.d)); }
   var AGAIN = [4000, 8000, 15000, 30000];
   function check(wait) {                                 // the page's maths against the sheet's own numbers
@@ -70,15 +72,16 @@
   function shown(now, before, sheet) { if (B.settle) return now || 0; return (now || 0) + ((typeof sheet === 'number' ? sheet : 0) - (before || 0)); }
   function num(id) {
     var p = id.split(':'), c = B.c, c0 = B.c0, t = +p[1], r = +p[2], s = p[0], v;
-    if (s === 'G' || s === 'H' || s === 'L') { var K = s === 'G' ? 'G' : 'H'; v = shown(+c.tabs[t][K][r] || 0, +c0.tabs[t][K][r] || 0, find(B.srv, t, r)[K]); return money(s === 'L' ? v * B.d.g.fx : v); }
-    if (s === 'g' || s === 'gl') { v = groupTotal(t, r); return money(s === 'gl' ? v * B.d.g.fx : v); }
+    if (s === 'G' || s === 'H' || s === 'L') { var K = s === 'G' ? 'G' : 'H'; v = shown(+c.tabs[t][K][r] || 0, +c0.tabs[t][K][r] || 0, find(B.srv, t, r)[K]); return s === 'L' ? local(v) : money(v); }
+    if (s === 'g' || s === 'gl') { v = groupTotal(t, r); return s === 'gl' ? local(v) : money(v); }
     if (s === 'gi') return incText(groupOf(t, r));
     if (s === 'gf') return frText(groupOf(t, r));
-    if (s === 'c' || s === 'cl') { v = catTotal(p[1]); return money(s === 'cl' ? v * B.d.g.fx : v); }
+    if (s === 'c' || s === 'cl') { v = catTotal(p[1]); return s === 'cl' ? local(v) : money(v); }
     if (s === 'ci') { v = catInc(p[1]); return v ? money(v) : ''; }
-    if (s === 's' || s === 'sl') { v = shown(c.sec[t], c0.sec[t], B.srv.top.secs[t]); return money(s === 'sl' ? v * B.d.g.fx : v); }
+    if (s === 's' || s === 'sl') { v = shown(c.sec[t], c0.sec[t], B.srv.top.secs[t]); return s === 'sl' ? local(v) : money(v); }
     if (s === 'si') { v = 0; B.srv.top.cats.forEach(function (x) { if (x.sec === t) v += catInc(x.c); }); return v ? money(v) : ''; }
-    if (s === 'T' || s === 'TL') { v = shown(c[p[1]], c0[p[1]], B.srv.top[p[1]]); if (p[1] === 'less') v = -v; return money(s === 'TL' ? v * B.d.g.fx : v); }
+    if (s === 'K' || s === 'KL') { if (String(B.d.cont.s) === '') return s === 'K' ? NS : ''; v = shown(c.cont, c0.cont, B.srv.top.cont); return s === 'KL' ? local(v) : money(v); }
+    if (s === 'T' || s === 'TL') { v = shown(c[p[1]], c0[p[1]], B.srv.top[p[1]]); if (p[1] === 'less') v = -v; return s === 'TL' ? local(v) : money(v); }
     return '';
   }
   function catTotal(code) { var x = B.srv.top.cats.filter(function (q) { return q.c === code; })[0]; return shown(B.c.cats[code], B.c0.cats[code], x && x.v); }
@@ -118,14 +121,14 @@
     var v = w.a === undefined ? '' : w.a, hand = sug && w.f !== undefined && w.f !== '' && w.f !== 0 && !same(v, part(sug).v), badge = hand ? '<i class="bhand" title="Days by hand · Globals ' + esc(part(sug).v) + '">✋</i>' : '';
     if (!(ed & 1)) return '<span>' + esc(v) + '</span>' + badge;
     if (w.k === 'N') return '<span title="This line only works with a Globals choice.">' + esc(v) + '</span>' + pick(t, w, 'amt', 1);
-    return '<input class="bin sm" inputmode="decimal"' + a + ' value="' + esc(v) + '" aria-label="Amount">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(dayText(sug)) + '">🌐 ' + esc(part(sug).v) + '</button>' : w.k !== 'C' ? pick(t, w, 'amt') : '');
+    return '<input class="bin sm" inputmode="decimal"' + a + ' value="' + esc(v) + '" aria-label="Amount">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(dayText(sug)) + '">🌐<em> ' + esc(part(sug).v) + '</em></button>' : w.k !== 'C' ? pick(t, w, 'amt') : '');
   }
   function rateCell(t, w, ed, tier) {
     var p = typeof w.f === 'string' && part(w.f), sug = rateFor(w, tier), id = t + '|' + w.r + '|rate';
     if (p) return ed & 8 ? '<button type="button" class="bglob" data-own="' + id + '" title="Follows Globals (' + esc(screenName(p.n)) + '). Click to type your own.">🌐 ' + esc(p.v) + '</button>' + pick(t, w, 'rate') : '<span class="bglob ro" title="' + esc(screenName(p.n)) + '">🌐 ' + esc(p.v) + '</span>';
     var v = w.f === undefined ? '' : w.f, hand = sug && v !== '' && v !== 0 && !same(v, M.value(part(sug).v)), badge = hand ? '<i class="bhand" title="Rate by hand · Globals ' + esc(part(sug).v) + '">✋</i>' : '';
     if (!(ed & 8)) return '<span>' + (v === '' ? '' : esc(money(+v))) + '</span>' + badge;
-    return '<input class="bin" inputmode="decimal" data-e="' + id + '" value="' + esc(v) + '" placeholder="$" aria-label="Rate">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(screenName(part(sug).n)) + '">🌐 ' + esc(part(sug).v) + '</button>' : pick(t, w, 'rate'));
+    return '<input class="bin" inputmode="decimal" data-e="' + id + '" value="' + esc(v) + '" placeholder="$" aria-label="Rate">' + badge + (sug ? '<button type="button" class="bglob" data-use="' + id + '" title="Use Globals: ' + esc(screenName(part(sug).n)) + '">🌐<em> ' + esc(part(sug).v) + '</em></button>' : pick(t, w, 'rate'));
   }
   function pick(t, w, f, wide) {                    // the list of Globals choices
     var L = f === 'amt' ? B.d.g.days.map(function (l) { return [l, part(l).n + ' · ' + dayText(l)]; }) : B.d.g.rates.map(function (l) { return [l, screenName(part(l).n) + ' · ' + part(l).v]; });
@@ -170,11 +173,25 @@
     h += c.groups.map(groupHtml).join('');
     if (c.fr.length) {
       h += '<div class="brow bfr"><span class="bcode">' + c.code.slice(0, 2) + '99</span><button type="button" class="bname" data-o="x' + c.code + '" aria-expanded="' + fo + '">' + tri(fo) + 'Fringes · from the ticked boxes</button><span class="bgap"></span>' + '<span class="bn bt" data-fr="' + c.t + '|' + c.code + '">' + esc(frTotal(c)) + '</span><span></span><span></span><span></span></div>';
-      if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">ON TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
+      if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
     }
     return h + '<div class="brow bctot"><span></span><span class="bname">' + esc(c.name) + ' TOTAL</span><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
   }
   function frTotal(c) { var v = 0; c.fr.forEach(function (w) { v += +B.c.tabs[c.t].H[w.r] || 0; }); return money(v); }
+  function contParts() { var s = String(B.d.cont.s), m = s.charAt(0); return { m: m || B.contMode || 'p', v: s.slice(2) }; }
+  function contRow() {                                 // percent or dollars, typed here; it counts in the budget total
+    var q = contParts(), ed = editable() && B.d.cont.e, set = String(B.d.cont.s) !== '';
+    return '<div class="brow brec bcont"><span class="bname">7000 Contingency</span><span class="bgap bcontin">' + (ed ? '<input class="bin sm" id="contV" inputmode="decimal" value="' + esc(q.v) + '" placeholder="Not set yet" aria-label="Contingency"><span class="bseg" role="group" aria-label="Percent or dollars"><button type="button" data-cm="p" aria-pressed="' + (q.m === 'p') + '">%</button><button type="button" data-cm="d" aria-pressed="' + (q.m === 'd') + '">$</button></span>'
+      : q.m === 'p' && set ? '<span>' + esc(q.v) + '% of the four sections</span>' : '') + '</span>' + n('K:cont', 'bt') + n('KL:cont', 'bloc') + '<span></span><span></span></div>';
+  }
+  function setCont(m, raw) {
+    var s = String(raw).replace(/[$,%\s]/g, ''), v = Number(s), el = document.getElementById('contV'), e = '';
+    if (s !== '' && (!isFinite(v) || v < 0)) e = 'Contingency must be a number.'; else if (m === 'p' && v > 100) e = 'Contingency cannot be more than 100%.';
+    if (el) el.classList.toggle('bbad', !!e);
+    if (e) { B.err = e + ' Not counted until it is fixed.'; B.badKey = 'cont'; bar(); return; }
+    if (B.badKey === 'cont') { B.err = ''; B.badKey = ''; }
+    B.contMode = m; set('k', 0, 'cont', s === '' ? '' : m + ':' + (m === 'p' ? Math.round(v * 1000) / 1000 : Math.round(v * 100) / 100)); numbers();
+  }
   function sheetHtml() {
     var loc = B.d.g.cur || 'LOCAL', h = '<div class="brow bhead"><span>CODE</span><span>DESCRIPTION</span><span>PHASE</span><span>AMOUNT</span><span>UNIT</span><span>X</span><span>RATE</span><span class="bn">SUB-TOTAL</span><span class="bn">TOTAL</span><span class="bn">' + esc(loc) + '</span><span>FRINGES</span><span>INCENTIVE</span></div>';
     SECS.forEach(function (s, i) {
@@ -183,9 +200,8 @@
       if (op) h += B.cats[i].map(catHtml).join('');
     });
     var rec = function (lab, a, b, cls) { return '<div class="brow brec ' + (cls || '') + '"><span class="bname">' + lab + '</span><span class="bgap"></span>' + a + b + '<span></span><span></span></div>'; };
-    var ct = B.d.top.cont;
     h += '<div class="bsp"></div>' + SECS.map(function (s, i) { return rec(esc(s), n('s:' + i, 'bt'), n('sl:' + i, 'bloc')); }).join('') +
-      rec('7000 Contingency', '<span class="bn bt">' + (ct === '' ? NS : money(ct)) + '</span>', '<span class="bn bloc">' + (ct === '' ? '' : money(ct * B.d.g.fx)) + '</span>') +
+      contRow() +
       rec('BUDGET TOTAL', n('T:total', 'bt'), n('TL:total', 'bloc'), 'big') + rec('Less anticipated incentives', n('T:less', 'bt'), n('TL:less', 'bloc'), 'inc') + rec('NET AFTER INCENTIVES', n('T:grand', 'bt'), n('TL:grand', 'bloc'), 'big');
     return '<div class="btools"><button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button></div>' +
       (phone() && B.d.canEdit ? '<div class="gnote2">You can read the budget here. To change it, use a laptop or tablet.</div>' : '') +
@@ -250,7 +266,7 @@
     return { v: f === 'amt' && typeof w.a === 'string' && !part(w.a) ? s : v };
   }
   function onType(e) {
-    var el = e.target, d = el.getAttribute && el.getAttribute('data-e'); if (!d) return;
+    var el = e.target, d = el.getAttribute && el.getAttribute('data-e'); if (el.id === 'contV') return setCont(contMode(), el.value); if (!d) return;
     var p = d.split('|'), t = +p[0], r = +p[1], w = find(B.d, t, r), sel = el.tagName === 'SELECT', q = clean(p[2], el.value, w);
     if (sel && e.type === 'input') return;
     if (sel && p[2] !== 'unit' && !el.value) return;
@@ -260,6 +276,7 @@
     set(t, r, p[2], q.v);
     if (e.type === 'change') redrawRow(t, r); else numbers();
   }
+  function contMode() { var b = host.querySelector('[data-cm][aria-pressed="true"]'); return b ? b.getAttribute('data-cm') : 'p'; }
   function onTick(el) {
     var p = el.getAttribute('data-t').split('|'), g = B.groups[p[0]], f = p[1], k = f.charAt(0) === 'f' ? 't' : 'i';
     marks(g, k).rows.forEach(function (w) { set(g.t, w.r, f, el.checked); }); paint();
@@ -270,6 +287,12 @@
     if (a('data-o')) { B.open[a('data-o')] = !B.open[a('data-o')]; paint(); return; }
     if (a('data-bt')) { B.tab = a('data-bt'); paint(); return; }
     if (a('data-bs')) { B.step = +a('data-bs'); paint(); return; }
+    if ((q = a('data-cm'))) {                          // % <-> $: the same money, written the other way
+      if (q === contMode()) return; var cv = document.getElementById('contV'), base = B.c.total - B.c.cont, to = '';
+      if (cv.value !== '' && B.badKey !== 'cont') to = q === 'd' ? String(Math.round(B.c.cont * 100) / 100) : base ? String(Math.round(B.c.cont / base * 100000) / 1000) : '';
+      host.querySelectorAll('[data-cm]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-cm') === q)); });
+      cv.value = to; setCont(q, to); return;
+    }
     if ((q = a('data-own'))) { q = q.split('|'); var w = find(B.d, +q[0], +q[1]); if (q[2] === 'amt' && w.k === 'N') { B.err = 'This line only works with a Globals choice. Pick one from the ▾ list.'; bar(); return; } set(+q[0], +q[1], q[2], M.value(part(get(w, q[2])).v)); redrawRow(+q[0], +q[1]); var i = host.querySelector('input[data-e="' + q.join('|') + '"]'); if (i) { i.focus(); i.select(); } return; }
     if ((q = a('data-use'))) { q = q.split('|'); var w2 = find(B.d, +q[0], +q[1]), g = Object.keys(B.groups).map(function (k) { return B.groups[k]; }).filter(function (x) { return x.lines.indexOf(w2) >= 0; })[0]; set(+q[0], +q[1], q[2], q[2] === 'amt' ? dayFor(w2) : rateFor(w2, tierOf(g))); redrawRow(+q[0], +q[1]); return; }
     switch (el.id) {
@@ -293,7 +316,7 @@
   }
 
   // ---- load, save ----
-  function take(d, wait) { B.srv = d; B.d = copy(d); keys().forEach(function (k) { var p = k.split('|'), w = find(B.d, +p[0], +p[1]); if (w) put(w, p[2], B.edits[k]); }); outline(); check(wait); calc(); }
+  function take(d, wait) { if (!d.cont) d.cont = { s: d.top.cont === '' ? '' : 'd:' + d.top.cont, e: 0 }; B.srv = d; B.d = copy(d); keys().forEach(function (k) { var p = k.split('|'), w = find(B.d, tn(p[0]), +p[1]); if (w) put(w, p[2], B.edits[k]); }); outline(); check(wait); calc(); }
   function typing() { var a = document.activeElement; return !!(a && host && host.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
   function show() { if (typing()) numbers(); else paint(); }
   function save() {
@@ -302,13 +325,14 @@
     if (B.sent) { B.again = true; bar(); return Promise.resolve(); }
     var L = pending(); if (!L.length) { settle(); return Promise.resolve(); }
     B.sent = {}; L.forEach(function (k) { B.sent[k] = B.edits[k]; }); B.fail = ''; B.conflict = false; B.err = ''; bar();
-    var mine = B, ch = L.map(function (k) { var p = k.split('|'); return { t: +p[0], r: +p[1], f: p[2], c: find(B.d, +p[0], +p[1]).c, b: B.base[k], v: B.edits[k] }; });
+    var mine = B, ch = L.map(function (k) { var p = k.split('|'); return { t: p[0] === 'k' ? 'k' : +p[0], r: +p[1], f: p[2], c: p[0] === 'k' ? '7000' : find(B.d, tn(p[0]), +p[1]).c, b: B.base[k], v: B.edits[k] }; });
     return FxApi.saveBudget(ch).then(function (r) {
       if (B !== mine) { FxApi.pre.forget('budget'); return; }
       var sent = B.sent; B.sent = null;
       if (r && r.ok) {
-        var d = copy(B.srv); Object.keys(r.tabs).forEach(function (t) { d.tabs[t] = r.tabs[t]; }); d.top = r.top;
-        Object.keys(sent).forEach(function (k) { var p = k.split('|'); if (same(B.edits[k], sent[k])) { delete B.edits[k]; delete B.base[k]; } else B.base[k] = get(find(d, +p[0], +p[1]), p[2]); });   // typed again meanwhile: saved next
+        var d = copy(B.srv); Object.keys(r.tabs).forEach(function (t) { d.tabs[t] = r.tabs[t]; }); d.top = r.top; if (r.cont) d.cont = r.cont;
+        if ('k|0|cont' in sent && FxApi.pre.forget) FxApi.pre.forget('globals');
+        Object.keys(sent).forEach(function (k) { var p = k.split('|'); if (same(B.edits[k], sent[k])) { delete B.edits[k]; delete B.base[k]; } else B.base[k] = get(find(d, tn(p[0]), +p[1]), p[2]); });   // typed again meanwhile: saved next
         B.savedNote = ''; B.settle = 0; take(d, true); FxApi.pre.put('budget', d); B.savedAt = new Date();
         var next = B.again; B.again = false; show();
         if ((next || B.after) && dirty()) return save();
@@ -322,7 +346,7 @@
   function finish(to) { var f = B.onLeave; if (f) f(to); }
   function reload() {                                // after "someone else changed": the sheet's new values become the starting point, what was typed stays
     var mine = B; B.fail = ''; B.conflict = false; bar();
-    return FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.fail = (r && r.error) || 'The budget could not be loaded.'; bar(); return; } keys().forEach(function (k) { var p = k.split('|'); B.base[k] = get(find(r, +p[0], +p[1]), p[2]); }); FxApi.pre.put('budget', r); take(r); paint(); });
+    return FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.fail = (r && r.error) || 'The budget could not be loaded.'; bar(); return; } keys().forEach(function (k) { var p = k.split('|'); B.base[k] = get(find(r, tn(p[0]), +p[1]), p[2]); }); FxApi.pre.put('budget', r); take(r); paint(); });
   }
   function refresh() { var mine = B; return FxApi.budgetGet().then(function (r) { if (!r || !r.ok) return; FxApi.pre.put('budget', r); if (B !== mine || !B || !B.d || B.sent) return; take(r); show(); }); }
   function open(el) {

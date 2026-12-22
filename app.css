@@ -246,10 +246,10 @@ main{padding-bottom:104px}
 .bnext{display:inline-block;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;background:rgba(255,200,87,.2);color:#ffc857}
 .btotal strong{font-size:28px;display:block}.btotal .sub{font-size:14px;opacity:.8}
 .bsheet{overflow:auto;max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px);background:var(--card);border-radius:14px;overscroll-behavior:contain}
-.bgrid{min-width:1270px;font-size:13px;padding-bottom:14px}
-.brow{display:grid;grid-template-columns:60px minmax(178px,1.4fr) 46px 140px 76px 46px 146px 82px 88px 88px minmax(132px,1fr) minmax(112px,1fr);gap:6px;align-items:center;padding:4px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.bgrid{min-width:940px;font-size:12px;padding-bottom:14px}
+.brow{display:grid;grid-template-columns:50px minmax(130px,1fr) 38px 108px 66px 36px 112px 80px 94px 72px 72px 72px;gap:4px;align-items:center;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
 .bhead span{white-space:nowrap}.bhead{position:sticky;top:0;z-index:20;background:#1b2a40;font-size:11px;font-weight:700;letter-spacing:.08em;padding-top:11px;padding-bottom:11px}
-.bn{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bloc,.bcode{opacity:.75}.bt{font-weight:700}
+.bn{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bloc,.bcode{opacity:.75}.bcode{white-space:nowrap}.bt{font-weight:700}
 .bgap,.btier{grid-column:3 / 9}.bg4{grid-column:3 / 7}.btier{display:flex;justify-content:flex-end}.btier select{max-width:240px}
 .bname{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;padding:4px 0;cursor:pointer;min-width:0;display:flex;align-items:baseline}span.bname{cursor:default}
 .btri{flex:0 0 18px;font-style:normal;opacity:.8}
@@ -269,6 +269,24 @@ main{padding-bottom:104px}
 .badd{display:flex;gap:10px;align-items:center;padding:7px 14px}
 .bfrh{font-size:11px;font-weight:700;opacity:.8}.bctot{background:rgba(255,200,87,.1);font-weight:700}
 .bsp{height:14px}.brec .bname{grid-column:1 / 3}.brec.big{font-size:17px;font-weight:700;background:rgba(79,227,255,.12)}.brec.inc{color:#3ddc84}
+/* laptop widths (Change 637): fringes and incentive stay on the screen; a wide screen gets the roomy columns */
+.bhead.brow{font-size:10px;letter-spacing:.03em}.bsec .bn,.brec.big .bn{font-size:13px}.bgrid .bpill{white-space:normal;font-size:11px;padding:3px 7px;border-radius:12px;text-align:left;line-height:1.25}.bcell .bglob{padding:4px 5px;flex:0 0 auto}.bcell .bpick{padding:4px 5px;flex:0 0 auto}.bcell .bin{padding:5px 4px;flex:1 1 40px}.bgrid select.bin{padding:5px 1px}.bhand{padding:2px 1px}
+.bglob em{font-style:normal}
+@media (max-width:1559px){.bhand~.bglob em{display:none}}
+@media (min-width:1560px){.bgrid{font-size:13px;min-width:1200px}.brow{grid-template-columns:60px minmax(178px,1.6fr) 46px 140px 76px 46px 146px 82px 92px 88px minmax(132px,1fr) minmax(112px,1fr);gap:6px;padding:4px 12px}.bhead.brow{font-size:11px;letter-spacing:.08em}.bgrid .bpill{white-space:nowrap;font-size:13px;padding:4px 10px;border-radius:999px}}
+/* contingency row (Change 637) */
+.bcontin{display:flex;gap:8px;align-items:center;justify-content:flex-end}.bcontin .bin{max-width:120px;text-align:right}.bseg{display:inline-flex;border:1px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden}.bseg button{border:0;background:transparent;color:inherit;font:inherit;padding:5px 12px;cursor:pointer}.bseg button[aria-pressed=true]{background:#4fe3ff;color:#0d1b2a;font-weight:700}
+/* phone: read only, nothing wider than the screen; a line shows its numbers underneath */
+@media (max-width:700px){
+.bgrid{min-width:0}.bhead,.bfrh,.brow .bgap:not(.bcontin),.brow .btier,.brow .bloc,.brow .bg4,.brow .bdash,.brow>span:empty{display:none}
+.brow{grid-template-columns:54px minmax(0,1fr) auto;gap:3px 8px;padding:6px 10px}
+.brow .bt{grid-column:3}.bsec .bname,.brec .bname{grid-column:1 / 3}.bctot .bname{grid-column:1 / 3}
+.brow .binc{grid-column:3;font-size:12px}.bpill{grid-column:2 / 4;font-size:12px;padding:3px 9px}
+.bcontin{grid-column:1 / 4;grid-row:2;justify-content:flex-start;font-size:12px}
+.bline,.bfrl{grid-template-columns:54px auto auto auto auto minmax(0,1fr) auto}.bline>*{font-size:12px}.bline .bcode,.bline .bdesc{font-size:13px}
+.bline .bdesc,.bfrl .bdesc{grid-column:2 / 7}.btag{white-space:normal;margin-left:4px}.bline .bn,.bfrl .bn{grid-column:7;grid-row:1}.bline .bn~.bn{grid-row:2}.bline>span:nth-child(3){grid-row:2;grid-column:2}.bline>span:nth-child(4){grid-row:2;grid-column:3}.bline>span:nth-child(5){grid-row:2;grid-column:4}.bline>span:nth-child(6){grid-row:2;grid-column:5}.bline>span:nth-child(6)::before{content:'× '}.bline>span:nth-child(7){grid-row:2;grid-column:6}
+.bfrl>.bn[data-n^=G]{display:none}.bfrl>span:nth-child(4){grid-row:2;grid-column:2;font-size:12px}
+.bglob.ro{padding:1px 5px}.bname{overflow-wrap:anywhere}}
 @media (max-width:700px){.bsheet,.bsheet *{max-width:none}.bsheet{max-width:100%;max-height:70vh}.bgrid{font-size:13px}}
 .bwrap .gbox .gl{display:block}
-@media (min-width:701px){main:has(.bwrap){padding-left:24px;padding-right:24px;gap:18px}}
+@media (min-width:701px){main:has(.bwrap){padding-left:12px;padding-right:12px;gap:18px}}

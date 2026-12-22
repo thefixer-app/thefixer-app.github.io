@@ -73,7 +73,9 @@ var FxBudgetMath = (function () {
       out.cats[c.c] = v; out.sec[c.sec] = (out.sec[c.sec] || 0) + v; out.secInc[c.sec] = (out.secInc[c.sec] || 0) + i;
     });
     [0, 1, 2, 3].forEach(function (s) { out.sec[s] = out.sec[s] || 0; out.secInc[s] = out.secInc[s] || 0; out.total += out.sec[s]; });
-    out.total += N(m.top.cont);
+    var cs = m.cont ? String(m.cont.s) : null;                               // contingency: 'p:7.5' = percent of the four sections, 'd:500' = dollars, '' = nothing yet
+    out.cont = cs === null ? N(m.top.cont) : cs.charAt(0) === 'p' ? round(out.total * Number(cs.slice(2)) / 100, 2) : cs ? Number(cs.slice(2)) : 0;
+    out.total += out.cont;
     (m.top.lessRefs || []).forEach(function (x) { out.less += /^s\d$/.test(x) ? out.secInc[+x.slice(1)] : (out.inc[String(x).slice(0, 2)] || 0); });
     out.grand = out.total - out.less;
     return out;
@@ -88,7 +90,7 @@ var FxBudgetMath = (function () {
     }); });
     m.top.cats.forEach(function (x) { if (!near(c.cats[x.c], x.v)) bad.push({ what: x.c + ' on the top sheet', page: c.cats[x.c], sheet: N(x.v) }); if (!near(c.inc[x.c.slice(0, 2)], x.i)) bad.push({ what: x.c + ' incentives on the top sheet', page: c.inc[x.c.slice(0, 2)] || 0, sheet: N(x.i) }); });
     (m.top.secs || []).forEach(function (v, s) { if (!near(c.sec[s], v)) bad.push({ what: ['Above the line', 'Production', 'Post', 'Other'][s], page: c.sec[s], sheet: N(v) }); });
-    [['total', 'Budget total'], ['less', 'Anticipated incentives'], ['grand', 'Net after incentives']].forEach(function (x) { if (!near(c[x[0]], m.top[x[0]])) bad.push({ what: x[1], page: c[x[0]], sheet: N(m.top[x[0]]) }); });
+    [['cont', 'Contingency'], ['total', 'Budget total'], ['less', 'Anticipated incentives'], ['grand', 'Net after incentives']].forEach(function (x) { if (!near(c[x[0]], m.top[x[0]])) bad.push({ what: x[1], page: c[x[0]], sheet: N(m.top[x[0]]) }); });
     return bad;
   }
   return { compute: compute, compare: compare, amount: amount, rate: rate, text: text, value: value, line: line };
