@@ -121,6 +121,7 @@ var FxApi = (function () {
     budgetGet: function () { return call('budgetGet'); },
     saveBudget: function (changes) { return call('saveBudget', { changes: changes }); },
     budgetSync: function () { return call('budgetSync'); },
+    unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },
     locationPreview: function (to) { return call('locationPreview', { to: to }); },

@@ -274,6 +274,7 @@ main{padding-bottom:104px}
 .bglob em{font-style:normal}
 @media (max-width:1559px){.bhand~.bglob em{display:none}}
 @media (min-width:1560px){.bgrid{font-size:13px;min-width:1200px}.brow{grid-template-columns:60px minmax(178px,1.6fr) 46px 140px 76px 46px 146px 82px 92px 88px minmax(132px,1fr) minmax(112px,1fr);gap:6px;padding:4px 12px}.bhead.brow{font-size:11px;letter-spacing:.08em}.bgrid .bpill{white-space:nowrap;font-size:13px;padding:4px 10px;border-radius:999px}}
+.lockbar .wrongbtn{margin-left:6px}#fxunlock ul{margin:4px 0 12px;padding-left:20px}#fxunlock li{margin:3px 0}
 /* contingency row (Change 637) */
 .bcontin{display:flex;gap:8px;align-items:center;justify-content:flex-end}.bcontin .bin{max-width:120px;text-align:right}.bseg{display:inline-flex;border:1px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden}.bseg button{border:0;background:transparent;color:inherit;font:inherit;padding:5px 12px;cursor:pointer}.bseg button[aria-pressed=true]{background:#4fe3ff;color:#0d1b2a;font-weight:700}
 /* phone: read only, nothing wider than the screen; a line shows its numbers underneath */

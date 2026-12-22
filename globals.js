@@ -52,11 +52,13 @@
     return '<label class="gf">' + esc(label) + '<input data-k="' + key + '" type="password" value="" placeholder="' + (s.state === 'on file' ? 'On file' : 'Missing') + '" autocomplete="off" inputmode="numeric" spellcheck="false"><span class="gnote">' + esc(note) + '</span></label>';
   }
   function head(t) { return '<p class="gh">' + t + '</p>'; }
+  function feeds() { return G.d.canEdit && !G.d.budgetLocked; }      // days, rates and unions feed the budget: closed while it is locked (Change 639)
+  function locLocked() { return !!(G.d.locks && G.d.locks.any); }
   function rateRow(r, cols) {
     return '<div class="rrow"><strong>' + esc(r.label) + '</strong>' + cols.map(function (c) {
       var k = 'rate:' + r.key + ':' + c[0];
       if ((r.dash || []).indexOf(c[0]) >= 0) return '<label class="rc"><span class="rcap">' + c[1] + '</span><span class="rv dash" aria-label="Not used for ' + esc(r.label) + '">—</span></label>';
-      var inp = G.d.canEdit ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="$" aria-label="' + esc(r.label + ' ' + c[1]) + '" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>';
+      var inp = feeds() ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="$" aria-label="' + esc(r.label + ' ' + c[1]) + '" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>';
       return '<label class="rc"><span class="rcap">' + c[1] + '</span>' + inp + '</label>';
     }).join('') + '</div>';
   }
@@ -65,7 +67,7 @@
   // ---- location picker (Change 631) ----
   function locField(o) {
     var d = G.d;
-    if (!d.canEdit || !d.locations || !d.locations.length) return box('Location', o.location ? friendly(o.location) : '');
+    if (!d.canEdit || !d.locations || !d.locations.length || (locLocked() && d.role !== 'Studio')) return box('Location', o.location ? friendly(o.location) : '');
     var inList = d.locations.some(function (x) { return x.value === o.location; });
     var opts = (o.location ? '' : '<option value="" selected>' + NS + '</option>') + (o.location && !inList ? '<option value="' + esc(o.location) + '" selected>' + esc(o.location) + '</option>' : '') +
       d.locations.map(function (x) { return '<option value="' + esc(x.value) + '"' + (x.value === o.location ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('');
@@ -81,7 +83,7 @@
     var p = L.preview;
     if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + ' ' + FxReport.btn(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
     if (!p) return '';
-    if (p.blockedForLp) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>The Studio has to change this</strong><p>' + esc(p.message) + '</p><div class="gdbtn"><button id="locClose" class="gsave">OK</button></div></div></div>';
+    if (p.blockedForLp) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><p>' + esc(p.message) + '</p><div class="gdbtn"><button id="locClose" class="gsave">OK</button></div></div></div>';
     var f = p.from, t = p.to;
     return '<div class="gmodal"><div class="gdlg wide" role="dialog" aria-label="Change location"><strong>Change location?</strong>' +
       (p.warn ? '<div class="gerr">⚠ ' + esc(p.warn) + '</div>' : '') +
@@ -151,8 +153,8 @@
         '<div class="gdiv"></div>' + head('WIRES COME FROM · SET BY THE STUDIO 🔒') + '<div class="gg">' + box('Bank', d.wires.bank) + box('Account', d.wires.account) + '</div><p class="gp small">Read only. The Studio sets this.</p>';
     }
     if (i === 3) {
-      var wl = G.vals.weekLen, sel = d.canEdit ? '<select data-k="weekLen">' + (G.base.weekLen ? '' : '<option value=""' + (wl ? '' : ' selected') + '>' + NS + '</option>') + '<option value="5"' + (wl === '5' ? ' selected' : '') + '>5-day week</option><option value="6"' + (wl === '6' ? ' selected' : '') + '>6-day week</option></select>' : '<span class="rv">' + esc(wl ? wl + '-day week' : NS) + '</span>';
-      var dayIn = function (k) { return d.canEdit ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="Days" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>'; };
+      var wl = G.vals.weekLen, sel = feeds() ? '<select data-k="weekLen">' + (G.base.weekLen ? '' : '<option value=""' + (wl ? '' : ' selected') + '>' + NS + '</option>') + '<option value="5"' + (wl === '5' ? ' selected' : '') + '>5-day week</option><option value="6"' + (wl === '6' ? ' selected' : '') + '>6-day week</option></select>' : '<span class="rv">' + esc(wl ? wl + '-day week' : NS) + '</span>';
+      var dayIn = function (k) { return feeds() ? '<input data-k="' + k + '" value="' + esc(G.vals[k]) + '" placeholder="Days" inputmode="decimal" autocomplete="off">' : '<span class="rv">' + esc(show(G.vals[k])) + '</span>'; };
       return '<h2>Days</h2><div class="gsub"><div class="gg"><div class="gbox big"><div class="gl">Total production days</div>' + esc(show(d.days.total)) + '<div class="gnote">From the Schedule. To change it, contact the studio.</div></div>' +
         '<label class="gf">Production week' + sel + '</label></div>' +
         '<p class="gp">Paid days for the budget (how many days crew are paid for prep and wrap). Weeks work out by themselves.</p>' +
@@ -167,7 +169,7 @@
         head('FRINGES · ' + esc(show(d.overview.location))) + (d.fringes.length ? '<div class="gtabw narrow">' + d.fringes.map(function (f) { return '<div class="frow"><span>' + esc(f.label) + (f.code ? ' <span class="dim">(' + esc(f.code) + ')</span>' : '') + '</span><strong>' + esc(f.pct) + '</strong></div>'; }).join('') + '</div>' : '<p class="gp">' + NS + '</p>') + '</div>';
     }
     if (i === 5) {
-      var u = d.unions, mk = function (arr) { return arr.map(function (x) { var on = G.vals['union:' + x.name]; return '<button type="button" class="ub" data-un="' + esc(x.name) + '"' + (d.canEdit ? '' : ' disabled') + '><span class="ubox' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' + esc(x.name) + '</button>'; }).join(''); };
+      var u = d.unions, mk = function (arr) { return arr.map(function (x) { var on = G.vals['union:' + x.name]; return '<button type="button" class="ub" data-un="' + esc(x.name) + '"' + (feeds() ? '' : ' disabled') + '><span class="ubox' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' + esc(x.name) + '</button>'; }).join(''); };
       return '<h2>Unions</h2><p class="gp">Tick every union on this show.</p>' + head('LOCAL · ' + esc(show(u.location))) + '<div class="gg ug">' + mk(u.local) + '</div>' + head('US GUILDS · always available, any location') + '<div class="gg ug">' + mk(u.us) + '</div>';
     }
     // review
@@ -203,7 +205,7 @@
     if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div><button class="bigbtn" id="gretry">Try again</button>';
     var pills = STEPS.map(function (s, i) { return '<button class="gpill' + (i === G.step ? ' on' : i < G.step ? ' past' : '') + '" data-gs="' + i + '">' + esc(s) + '</button>'; }).join('');
     return '<div class="gwrap"><div class="gpills">' + pills + '</div><div class="gcard" id="gcard">' +
-      (G.d.budgetLocked && G.step === 6 ? '<div class="gnote2">🔒 The budget is locked. New days reach the budget after the studio unlocks it.</div>' : '') +
+      (G.step === 0 && locLocked() ? FxUnlock.bar(G.d, 'location', 'Location') : G.d.budgetLocked && G.step >= 3 ? FxUnlock.bar(G.d, 'globals') : '') +
       (G.error ? '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
       (G.leave ? (G.leaveBusy ? busyHtml() : leaveHtml()) : '') + locModal() + (G.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') + '</div>';
   }
@@ -245,6 +247,7 @@
     var lk = document.getElementById('locKeep'); if (lk) lk.onclick = function () { G.loc = null; paint(); };
     var lc = document.getElementById('locClose'); if (lc) lc.onclick = function () { G.loc = null; paint(); };
     var la = document.getElementById('locAgain'); if (la) la.onclick = locAgain;
+    host.querySelectorAll('[data-unlock]').forEach(function (b) { b.onclick = function () { var mu = G; FxUnlock.open(b.getAttribute('data-unlock'), G.d.locks || { budget: true }, function () { FxApi.globalsGet().then(function (r) { if (G !== mu || !r || !r.ok) return; FxApi.pre.put('globals', r); mergeFresh(r); G.locMsg = '✓ Unlocked.'; paint(); }); }); }; });
     var tb = document.getElementById('toBudget'); if (tb) tb.onclick = function () { if (window.FxApp) window.FxApp.leave('Budget'); };
     var nl = document.getElementById('newLlc'); if (nl) nl.onclick = function () { G.newLlc = !G.newLlc; paint(); };
     var rt = document.getElementById('gretry'); if (rt) rt.onclick = function () { open(host); };
@@ -341,10 +344,10 @@
       if (G !== mine) return;                                  // the screen was closed meanwhile
       var sent = G.sent; G.sent = null;
       if (r && r.ok && r.globals) {
-        var wasLocked = r.budgetLocked, again = G.again; G.again = false;
+        var again = G.again; G.again = false;
         applySaved(r.globals, sent); G.newLlc = false; FxApi.pre.put('globals', r.globals);
         G.savedAt = new Date(); G.failMsg = '';
-        G.saved = '✓ Saved at ' + clock(G.savedAt) + '. The Budget screen will use these numbers.' + (wasLocked ? ' 🔒 The budget is locked. New days reach the budget after the studio unlocks it.' : '');
+        G.saved = '✓ Saved at ' + clock(G.savedAt) + '. The Budget screen will use these numbers.';
         var again2 = pending().some(function (kk) { return Object.prototype.hasOwnProperty.call(sent, kk); });   // the same field was typed again during the save
         if ((again || again2) && pending().length && !validate(changes()).length) { if (typing()) refreshBar(); else paint(); return save(); }
         if (typing()) refreshBar(); else paint();

@@ -16,13 +16,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
 // THE version number of the whole app (one place). Bump it with every change, and FX.VERSION in the back end with it.
-var FXV = '637';
+var FXV = '639';
 document.write('<link rel="stylesheet" href="app.css?v=' + FXV + '">');
 </script>
 </head>
 <body>
 <div class="fxsplash" id="splash"><div class="fxmark"><svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true"><rect x="6" y="22" width="52" height="34" rx="5" fill="none" stroke="#4fe3ff" stroke-width="4"/><g class="fxclap"><rect x="6" y="10" width="52" height="10" rx="3" fill="#4fe3ff"/><path d="M14 10l6 10M26 10l6 10M38 10l6 10M50 10l6 10" stroke="#0d1b2a" stroke-width="3"/></g><path d="M22 40l8 8 14-16" fill="none" stroke="#3ddc84" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="fxtick"/></svg></div><div class="fxword">THE FIXER</div><div class="fxbar"></div><div class="fxshow" id="splashShow"></div></div>
 <div id="app"></div>
-<script>['api.js', 'globals.js', 'support.js', 'budget-math.js', 'budget.js', 'app.js'].forEach(function (f) { document.write('<script src="' + f + '?v=' + FXV + '"><\/script>'); });</script>
+<script>['api.js', 'globals.js', 'support.js', 'unlock.js', 'budget-math.js', 'budget.js', 'app.js'].forEach(function (f) { document.write('<script src="' + f + '?v=' + FXV + '"><\/script>'); });</script>
 </body>
 </html>

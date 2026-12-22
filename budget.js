@@ -5,7 +5,6 @@
   var M = window.FxBudgetMath, NS = 'Not set yet', NEXT = '<span class="bnext">Coming next</span>';
   var SECS = ['Above the line', 'Production', 'Post', 'Other'], UNITS = ['Daily', 'Weekly', 'Flat', 'Custom'];
   var STEPS = ['General', 'Uploads', 'Cast & extras', 'Locations', 'Flags', 'Fringes', 'Print & approve'];
-  var LOCK = '🔒 This budget is approved. Ask the Studio to unlock it.';
   var KEY = { amt: 'a', unit: 'u', x: 'x', rate: 'f', desc: 'd', cont: 's' };
   var BIT = { amt: 1, unit: 2, x: 4, rate: 8, desc: 16, f: 32, i: 64, cont: 1 };
   var B = null, host = null;
@@ -237,7 +236,7 @@
     if (!B || (!B.d && !B.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your budget…</div></div>';
     if (!B.d) return '<div class="gerr">' + esc(B.error) + ' ' + (B.notAllowed ? '' : FxReport.btn(B.error)) + '</div>' + (B.notAllowed ? '' : '<button class="bigbtn" id="bRetry">Try again</button>');
     return '<div class="bwrap"><div class="tabs"><button class="tab' + (B.tab === 'info' ? ' on' : '') + '" data-bt="info">General Info</button><button class="tab' + (B.tab === 'sheet' ? ' on' : '') + '" data-bt="sheet">Budget</button></div>' +
-      (B.d.locked ? '<div class="gok block">' + LOCK + '</div>' : '') + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
+      (B.d.locked ? FxUnlock.bar(B.d, 'budget') : '') + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
       (B.bad.length ? '<div class="gnote2" id="bBad">' + B.bad.length + ' total' + (B.bad.length > 1 ? 's' : '') + ' on this page did not match the sheet. The sheet\'s numbers are shown and the Studio has been told.</div>' : '') +
       '<div id="bbarwrap" class="bbar">' + barHtml() + '</div>' + (B.tab === 'info' ? generalHtml() : sheetHtml()) + modal() + '</div>';
   }
@@ -285,6 +284,7 @@
     var el = e.target.closest ? e.target.closest('button,[data-o]') : null; if (!el || !B || !host.contains(el)) return;
     var a = function (x) { return el.getAttribute(x); }, q;
     if (a('data-o')) { B.open[a('data-o')] = !B.open[a('data-o')]; paint(); return; }
+    if (a('data-unlock')) { var mu = B; var gl = FxApi.pre.get('globals'), lk = gl && gl.v && gl.v.locks; FxUnlock.open('budget', { budget: true, contracts: !!(lk && lk.contracts), out: lk ? lk.out : 0 }, function () { if (B === mu) { B.d = null; B.srv = null; paint(); refreshAll(mu); } }); return; }
     if (a('data-bt')) { B.tab = a('data-bt'); paint(); return; }
     if (a('data-bs')) { B.step = +a('data-bs'); paint(); return; }
     if ((q = a('data-cm'))) {                          // % <-> $: the same money, written the other way
@@ -348,6 +348,7 @@
     var mine = B; B.fail = ''; B.conflict = false; bar();
     return FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.fail = (r && r.error) || 'The budget could not be loaded.'; bar(); return; } keys().forEach(function (k) { var p = k.split('|'); B.base[k] = get(find(r, tn(p[0]), +p[1]), p[2]); }); FxApi.pre.put('budget', r); take(r); paint(); });
   }
+  function refreshAll(mine) { FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; paint(); return; } FxApi.pre.put('budget', r); take(r); paint(); }); }
   function refresh() { var mine = B; return FxApi.budgetGet().then(function (r) { if (!r || !r.ok) return; FxApi.pre.put('budget', r); if (B !== mine || !B || !B.d || B.sent) return; take(r); show(); }); }
   function open(el) {
     host = el; B = { d: null, srv: null, edits: {}, base: {}, sent: null, again: false, fail: '', conflict: false, err: '', badKey: '', error: '', open: { s0: true, s1: true, s2: true, s3: true }, tier: {}, tab: "sheet", step: 0, bad: [], badSig: '', savedAt: null, savedNote: '', settle: 0, leave: '', after: '', leaveBusy: false, onLeave: null };
