@@ -83,6 +83,9 @@
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
     $app.innerHTML = shellHtml();
     bindShell();
+    var gh = document.getElementById('globalsHost');
+    if (gh && window.FxGlobals) { if (FxGlobals.isOpen()) FxGlobals.rehost(gh); else FxGlobals.open(gh); }
+    else if (window.FxGlobals && FxGlobals.isOpen()) FxGlobals.close();
   }
 
   function signinHtml() {
@@ -192,6 +195,7 @@
   }
 
   function screenHtml(x) {
+    if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
     return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
       '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
       '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p><span class="soon">COMING NEXT</span>';
@@ -211,6 +215,7 @@
 
   // ---------- actions ----------
   function go(x, fromHash) {
+    if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
     S.screen = x; S.menu = false;
     if (x === 'home' && S.data) {} else if (S.data && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {
       S.data.progress.push(x); FxApi.markStep(x);
@@ -233,7 +238,11 @@
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
-    on('out', function () { FxApi.signOut(); S.data = null; S.view = 'signin'; S.email = ''; render(); });
+    on('out', function () {
+      var out = function () { if (window.FxGlobals) FxGlobals.close(); FxApi.signOut(); S.data = null; S.view = 'signin'; S.email = ''; render(); };
+      if (S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('signout', out)) return;
+      out();
+    });
   }
 
   function fromHash() {
@@ -255,5 +264,6 @@
   setTimeout(function () { var s = document.getElementById('splash'); if (s) s.remove(); }, 3000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
-  window.FxApp = { state: S, render: render };
+  window.addEventListener('beforeunload', function (e) { if (window.FxGlobals && FxGlobals.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  window.FxApp = { state: S, render: render, leave: function (to) { go(to); } };
 })();
