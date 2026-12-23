@@ -78,7 +78,7 @@ var FxApi = (function () {
         if (r && r.v && Number(r.v) > Number(APP)) checkNew();
         var ms = Date.now() - t0;
         if (!quiet && token()) {
-          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
+          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget)$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
           else if (r && r._net && online()) report({ kind: 'network', message: DOWN, detail: 'action=' + action });
         }
         return r;
@@ -123,6 +123,12 @@ var FxApi = (function () {
     budgetSync: function () { return call('budgetSync'); },
     addLine: function (t, cat, under, desc) { return call('addLine', { t: t, cat: cat, under: under, desc: desc }); },
     removeLine: function (t, code) { return call('removeLine', { t: t, code: code }); },
+    budgetReview: function () { return call('budgetReview'); },
+    budgetHistory: function () { return call('budgetHistory'); },
+    sendBudget: function (sig, note) { return call('sendBudget', { sig: sig, note: note }); },
+    takeBackBudget: function () { return call('takeBackBudget'); },
+    returnBudget: function (at, note) { return call('returnBudget', { at: at, note: note }); },
+    approveBudget: function (sig, at) { return call('approveBudget', { sig: sig, at: at }); },
     unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },

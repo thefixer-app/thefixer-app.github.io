@@ -12,6 +12,7 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function copy(x) { return JSON.parse(JSON.stringify(x)); }
   function money(n) { n = Math.round((n || 0) * 100) / 100; if (Object.is(n, -0)) n = 0; var whole = Math.abs(n - Math.round(n)) < 0.001; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money2(n) { n = Math.round((n || 0) * 100) / 100; if (Object.is(n, -0)) n = 0; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function local(v) { return money(Math.round(v * B.d.g.fx)); }      // the local column is a guide: whole units
   function pct(p) { return (Math.round(p * 10000) / 100) + '%'; }
   function phone() { return !!(window.matchMedia && matchMedia('(max-width:700px)').matches); }
@@ -83,6 +84,10 @@
     if (s === 'T' || s === 'TL') { v = shown(c[p[1]], c0[p[1]], B.srv.top[p[1]]); if (p[1] === 'less') v = -v; return s === 'TL' ? local(v) : money(v); }
     return '';
   }
+  function val(id) {                                    // the plain number behind num(): for the printable budget
+    var p = id.split(':'), t = +p[1], r = +p[2]; if (p[0] === 'c') return catTotal(p[1]); if (p[0] === 'g') return groupTotal(t, r);
+    return shown(+B.c.tabs[t][p[0]][r] || 0, +B.c0.tabs[t][p[0]][r] || 0, find(B.srv, t, r)[p[0]]);
+  }
   function catTotal(code) { var x = B.srv.top.cats.filter(function (q) { return q.c === code; })[0]; return shown(B.c.cats[code], B.c0.cats[code], x && x.v); }
   function catInc(code) { var k = code.slice(0, 2), x = B.srv.top.cats.filter(function (q) { return q.c === code; })[0]; return shown(B.c.inc[k], B.c0.inc[k], x && x.i); }
   function groupOf(t, r) { return B.groups[t + ':' + r]; }
@@ -91,18 +96,24 @@
   function frText(g) { var m = marks(g, 't'), n = 0, p = 0; B.d.g.fr.forEach(function (f, i) { if (m.any >> i & 1) { n++; p += f.p; } }); return n ? n + ' fringe' + (n > 1 ? 's' : '') + ' · ' + pct(p) : 'No fringes'; }
   function incText(g) { var inc = B.d.tabs[g.t].inc, m = marks(g, 'i'), p = 0, v = 0; inc.forEach(function (q, i) { if (m.any >> i & 1) p += q; }); g.all.forEach(function (w) { v += +B.c.tabs[g.t].S[w.r] || 0; }); return m.any ? pct(p) + ' · ' + money(v) : 'No incentive'; }
 
+  // The template heads the camera lines (33xx) with 3200 while the top sheet calls them 3300. The top sheet's code finds the total, so it wins; .at keeps the sheet's own for adding a line.
+  function topCode(rows, i, code) {
+    var has = function (c) { return B.srv.top.cats.some(function (q) { return q.c === c; }); }; if (has(code)) return code;
+    for (var j = i + 1; j < rows.length && !rows[j].cat; j++) if (/^\d{4}/.test(rows[j].c || '')) { var c = rows[j].c.slice(0, 2) + '00'; return has(c) && !rows.some(function (w) { return w.cat && w.c === c; }) ? c : code; }
+    return code;
+  }
   // section > category > sub-category > lines, in the sheet's own order
   function outline() {
     B.groups = {}; B.cats = [[], [], [], []];
     B.d.tabs.forEach(function (tab, t) {
       var cat = null, g = null;
-      tab.rows.forEach(function (w) {
-        if (w.cat) { cat = { t: t, code: w.c, name: w.d, n: w.n, groups: [], fr: [], total: null }; B.cats[t].push(cat); g = null; return; }
+      tab.rows.forEach(function (w, i) {
+        if (w.cat) { cat = { t: t, code: topCode(tab.rows, i, w.c), at: w.c, name: w.d, n: w.n, groups: [], fr: [], total: null }; B.cats[t].push(cat); g = null; return; }
         if (!cat) return;
         if (w.l) { cat.total = w; return; }
         if (/^f\d$/.test(w.k || '')) { cat.fr.push(w); return; }
         if (/^\d{4}$/.test(w.c) && /99$/.test(w.c)) { if (w.k && (w.a !== undefined && w.h)) cat.fr.push(w); return; }
-        if (!g || /^\d{4}$/.test(w.c) || w.c.slice(0, 4) !== g.code) { g = { id: t + ':' + w.r, t: t, r: w.r, code: w.c.slice(0, 4), name: w.d, cat: cat.code, head: w, all: [], lines: [], tot: [] }; cat.groups.push(g); B.groups[g.id] = g; }
+        if (!g || /^\d{4}$/.test(w.c) || w.c.slice(0, 4) !== g.code) { g = { id: t + ':' + w.r, t: t, r: w.r, code: w.c.slice(0, 4), name: w.d, cat: cat.code, at: cat.at, head: w, all: [], lines: [], tot: [] }; cat.groups.push(g); B.groups[g.id] = g; }
         g.all.push(w); if (w.k) g.lines.push(w); if (w.h) g.tot.push(w);
       });
     });
@@ -163,14 +174,14 @@
       (hasI ? '<button type="button" class="bpill inc" data-o="i' + g.id + '" data-n="gi:' + id + '">' + esc(incText(g)) + '</button>' : '<span class="bdash">—</span>') + '</div>';
     if (B.open['f' + g.id] && hasF) h += tickList(g, 't');
     if (B.open['i' + g.id] && hasI) h += tickList(g, 'i');
-    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() && g.head.n ? addBtn(g.t, g.cat, g.code, g.name) : '');
+    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() && g.head.n ? addBtn(g.t, g.at, g.code, g.name) : '');
     return h;
   }
   function catHtml(c) {
     var op = !!B.open['c' + c.code], fo = !!B.open['x' + c.code];
     var h = '<div class="brow bcat"><span class="bcode">' + esc(c.code) + '</span><button type="button" class="bname" data-o="c' + c.code + '" aria-expanded="' + op + '">' + tri(op) + esc(c.name) + '</button><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
     if (!op) return h;
-    h += c.groups.map(groupHtml).join('') + (editable() && c.n ? addBtn(c.t, c.code, '', c.code + ' ' + c.name) : '');
+    h += c.groups.map(groupHtml).join('') + (editable() && c.n ? addBtn(c.t, c.at, '', c.code + ' ' + c.name) : '');
     if (c.fr.length) {
       h += '<div class="brow bfr"><span class="bcode">' + c.code.slice(0, 2) + '99</span><button type="button" class="bname" data-o="x' + c.code + '" aria-expanded="' + fo + '">' + tri(fo) + 'Fringes · from the ticked boxes</button><span class="bgap"></span>' + '<span class="bn bt" data-fr="' + c.t + '|' + c.code + '">' + esc(frTotal(c)) + '</span><span></span><span></span><span></span></div>';
       if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
@@ -203,7 +214,7 @@
     h += '<div class="bsp"></div>' + SECS.map(function (s, i) { return rec(esc(s), n('s:' + i, 'bt'), n('sl:' + i, 'bloc')); }).join('') +
       contRow() +
       rec('BUDGET TOTAL', n('T:total', 'bt'), n('TL:total', 'bloc'), 'big') + rec('Less anticipated incentives', n('T:less', 'bt'), n('TL:less', 'bloc'), 'inc') + rec('NET AFTER INCENTIVES', n('T:grand', 'bt'), n('TL:grand', 'bloc'), 'big');
-    return '<div class="btools"><button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button></div>' +
+    return '<div class="btools"><button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button><button type="button" class="gback" data-ap="print">🖨 Print or save as PDF</button></div>' +
       (phone() && B.d.canEdit ? '<div class="gnote2">You can read the budget here. To change it, use a laptop or tablet.</div>' : '') +
       '<div class="bsheet" id="bsheet" tabindex="0" aria-label="Budget sheet"><div class="bgrid">' + h + '</div></div>';
   }
@@ -212,10 +223,11 @@
     var q = FxApi.pre.get('globals'), g = q && q.v, o = g ? g.overview : {}, f = B.d.g, un = [], load = !g ? 'Loading…' : '';
     if (g) (g.unions.local || []).concat(g.unions.us || []).forEach(function (u) { if (u.on) un.push(u.name); });
     var pills = '<div class="gpills">' + STEPS.map(function (s, i) { return '<button type="button" class="gpill' + (i === B.step ? ' on' : '') + '" data-bs="' + i + '">' + esc(s) + '</button>'; }).join('') + '</div>';
-    if (B.step) return pills + '<div class="gcard"><h2>' + esc(STEPS[B.step]) + '</h2><p class="gp">' + esc({ 1: 'Upload the script or a Movie Magic file.', 2: 'The cast and extras found in the script.', 3: 'The locations found in the script.', 4: 'Things to look at before the budget goes for approval.', 5: 'Choose the fringes and build the budget from Globals and the script.', 6: 'Print the budget and send it for approval.' }[B.step]) + '</p><div>' + NEXT + '</div></div>';
+    if (B.step === 6) return pills + '<div class="gcard"><h2>' + esc(STEPS[6]) + '</h2>' + AP.step() + '</div>';
+    if (B.step) return pills + '<div class="gcard"><h2>' + esc(STEPS[B.step]) + '</h2><p class="gp">' + esc({ 1: 'Upload the script or a Movie Magic file.', 2: 'The cast and extras found in the script.', 3: 'The locations found in the script.', 4: 'Things to look at before the budget goes for approval.', 5: 'Choose the fringes and build the budget from Globals and the script.' }[B.step]) + '</p><div>' + NEXT + '</div></div>';
     return pills + '<div class="gcard"><h2>General</h2><div class="gg">' + '<div class="gbox btotal"><span class="gl">BUDGET TOTAL</span><strong>' + n('T:total') + '</strong><span class="sub">' + n('TL:total') + ' ' + esc(f.cur) + '</span></div>' +
       '<div class="gbox"><span class="gl">ANTICIPATED INCENTIVES</span><strong>' + n('T:less') + '</strong></div><div class="gbox"><span class="gl">NET AFTER INCENTIVES</span><strong>' + n('T:grand') + '</strong></div></div>' +
-      '<div class="gg">' + box('Location', f.loc) + box('Start', load || o.start) + box('End', load || o.end) + f.days.map(function (l) { return box(part(l).n.replace(/^Pro\b/, 'Production').replace(/D(ay)$|W(eek)$/, function (x) { return x.toLowerCase(); }) + 's', part(l).v); }).join('') + box('Unions', load || un.join(' · ')) + box('Currency', f.cur ? f.cur + ' · 1 USD = ' + Math.round(f.fx * 10000) / 10000 : '') + box('Status', B.d.locked ? 'Approved and locked' : B.d.top.status) + '</div>' +
+      '<div class="gg">' + box('Location', f.loc) + box('Start', load || o.start) + box('End', load || o.end) + f.days.map(function (l) { return box(part(l).n.replace(/^Pro\b/, 'Production').replace(/D(ay)$|W(eek)$/, function (x) { return x.toLowerCase(); }) + 's', part(l).v); }).join('') + box('Unions', load || un.join(' · ')) + box('Currency', f.cur ? f.cur + ' · 1 USD = ' + Math.round(f.fx * 10000) / 10000 : '') + box('Status', window.FxApprove.words(AP.appr())) + '</div>' +
       '<h2>Rates</h2><div class="gg">' + f.rates.map(function (l) { return box(screenName(part(l).n), part(l).v); }).join('') + '</div>' +
       '<h2>Fringes</h2><div class="gg">' + f.fr.filter(function (x) { return x.n; }).map(function (x) { return box(x.n, pct(x.p)); }).join('') + '</div>' +
       '<div class="gbar"><button type="button" class="gsave" id="bGlob">Change in Globals</button></div></div>';
@@ -260,16 +272,17 @@
     if (!B || (!B.d && !B.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your budget…</div></div>';
     if (!B.d) return '<div class="gerr">' + esc(B.error) + ' ' + (B.notAllowed ? '' : FxReport.btn(B.error)) + '</div>' + (B.notAllowed ? '' : '<button class="bigbtn" id="bRetry">Try again</button>');
     return '<div class="bwrap"><div class="tabs"><button class="tab' + (B.tab === 'info' ? ' on' : '') + '" data-bt="info">General Info</button><button class="tab' + (B.tab === 'sheet' ? ' on' : '') + '" data-bt="sheet">Budget</button></div>' +
-      (B.d.locked ? FxUnlock.bar(B.d, 'budget') : '') + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
+      AP.strip() + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
       (B.bad.length ? '<div class="gnote2" id="bBad">' + B.bad.length + ' total' + (B.bad.length > 1 ? 's' : '') + ' on this page did not match the sheet. The sheet\'s numbers are shown and the Studio has been told.</div>' : '') +
-      '<div id="bbarwrap" class="bbar">' + barHtml() + '</div>' + (B.tab === 'info' ? generalHtml() : sheetHtml()) + modal() + '</div>';
+      '<div id="bbarwrap" class="bbar">' + (B.tab === 'review' ? '' : barHtml()) + '</div>' + (B.tab === 'review' ? AP.view() : B.tab === 'info' ? generalHtml() : sheetHtml()) + modal() + '</div>';
   }
   function paint() {
-    if (!host) return; var s = document.getElementById('bsheet'), x = s ? [s.scrollLeft, s.scrollTop] : null;
+    if (!host) return; var nt = document.getElementById('apNote'); if (nt && B && B.rv) B.rv.note = nt.value;                 // a note being written survives a redraw
+    var s = document.getElementById('bsheet'), x = s ? [s.scrollLeft, s.scrollTop] : null;
     host.innerHTML = view(); s = document.getElementById('bsheet'); if (s && x) { s.scrollLeft = x[0]; s.scrollTop = x[1]; }
     host.querySelectorAll('[data-some]').forEach(function (c) { c.indeterminate = true; });
   }
-  function bar() { var w = document.getElementById('bbarwrap'); if (w) w.innerHTML = barHtml(); }
+  function bar() { var w = document.getElementById('bbarwrap'); if (w) w.innerHTML = B.tab === 'review' ? '' : barHtml(); }
   function numbers() {
     if (!host) return;
     host.querySelectorAll('[data-n]').forEach(function (e) { var v = num(e.getAttribute('data-n')); if (e.textContent !== v) e.textContent = v; });
@@ -307,16 +320,17 @@
   function onClick(e) {
     var el = e.target.closest ? e.target.closest('button,[data-o]') : null; if (!el || !B || !host.contains(el)) return;
     var a = function (x) { return el.getAttribute(x); }, q;
+    if (B.d && AP.onClick(el)) return;
     if (a('data-o')) { B.open[a('data-o')] = !B.open[a('data-o')]; paint(); return; }
-    if (a('data-unlock')) { var mu = B; var gl = FxApi.pre.get('globals'), lk = gl && gl.v && gl.v.locks; FxUnlock.open('budget', { budget: true, contracts: !!(lk && lk.contracts), out: lk ? lk.out : 0 }, function () { if (B === mu) { B.d = null; B.srv = null; paint(); refreshAll(mu); } }); return; }
+    if (a('data-unlock')) { var mu = B; var gl = FxApi.pre.get('globals'), lk = gl && gl.v && gl.v.locks; FxUnlock.open('budget', { budget: true, contracts: !!(lk && lk.contracts), out: lk ? lk.out : 0 }, function () { if (B === mu) { B.d = null; B.srv = null; B.hist = null; B.apMsg = ''; paint(); refreshAll(mu); } }); return; }
     if ((q = a('data-add')) || a('data-rm')) {
       if (dirty() || busy()) { B.err = 'Save your changes first. Then add or remove a line.'; bar(); return; }
-      if (q) { q = q.split('|'); var ag = B.cats[+q[0]].filter(function (c) { return c.code === q[1]; })[0], gg = q[2] && ag.groups.filter(function (x) { return x.code === q[2]; })[0]; B.line = { a: 'add', t: +q[0], cat: q[1], under: q[2], name: String((gg || ag).name || '').trim() }; }
+      if (q) { q = q.split('|'); var ag = B.cats[+q[0]].filter(function (c) { return c.at === q[1]; })[0], gg = q[2] && ag.groups.filter(function (x) { return x.code === q[2]; })[0]; B.line = { a: 'add', t: +q[0], cat: q[1], under: q[2], name: String((gg || ag).name || '').trim() }; }
       else { q = a('data-rm').split('|'); var rw = find(B.d, +q[0], +q[1]); B.line = { a: 'rm', t: +q[0], r: +q[1], code: rw.c, name: String(rw.d || '').trim() }; }
       B.err = ''; paint(); var li = document.getElementById('lnName'); if (li) li.focus(); return;
     }
-    if (a('data-bt')) { B.tab = a('data-bt'); paint(); return; }
-    if (a('data-bs')) { B.step = +a('data-bs'); paint(); return; }
+    if (a('data-bt')) { if (B.rv && B.rv.busy) return; B.tab = a('data-bt'); B.rv = null; paint(); return; }
+    if (a('data-bs')) { B.step = +a('data-bs'); paint(); if (B.step === 6 && !B.hist) AP.loadHist(); return; }
     if ((q = a('data-cm'))) {                          // % <-> $: the same money, written the other way
       if (q === contMode()) return; var cv = document.getElementById('contV'), base = B.c.total - B.c.cont, to = '';
       if (cv.value !== '' && B.badKey !== 'cont') to = q === 'd' ? String(Math.round(B.c.cont * 100) / 100) : base ? String(Math.round(B.c.cont / base * 100000) / 1000) : '';
@@ -348,8 +362,8 @@
   }
 
   // ---- load, save ----
-  function take(d, wait) { if (!d.cont) d.cont = { s: d.top.cont === '' ? '' : 'd:' + d.top.cont, e: 0 }; B.srv = d; B.d = copy(d); keys().forEach(function (k) { var p = k.split('|'), w = find(B.d, tn(p[0]), +p[1]); if (w) put(w, p[2], B.edits[k]); }); outline(); check(wait); calc(); }
-  function typing() { var a = document.activeElement; return !!(a && host && host.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
+  function take(d, wait) { if (d.appr && window.FxApp && window.FxApp.budget) window.FxApp.budget(d.appr); if (!d.cont) d.cont = { s: d.top.cont === '' ? '' : 'd:' + d.top.cont, e: 0 }; B.srv = d; B.d = copy(d); keys().forEach(function (k) { var p = k.split('|'), w = find(B.d, tn(p[0]), +p[1]); if (w) put(w, p[2], B.edits[k]); }); outline(); check(wait); calc(); }
+  function typing() { var a = document.activeElement; return !!(a && host && host.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
   function show() { if (typing()) numbers(); else paint(); }
   function save() {
     if (!B || !B.d.canEdit) return Promise.resolve();
@@ -362,7 +376,7 @@
       if (B !== mine) { FxApi.pre.forget('budget'); return; }
       var sent = B.sent; B.sent = null;
       if (r && r.ok) {
-        var d = copy(B.srv); Object.keys(r.tabs).forEach(function (t) { d.tabs[t] = r.tabs[t]; }); d.top = r.top; if (r.cont) d.cont = r.cont;
+        var d = copy(B.srv); Object.keys(r.tabs).forEach(function (t) { d.tabs[t] = r.tabs[t]; }); d.top = r.top; if (r.cont) d.cont = r.cont; B.apMsg = '';
         if ('k|0|cont' in sent && FxApi.pre.forget) FxApi.pre.forget('globals');
         Object.keys(sent).forEach(function (k) { var p = k.split('|'); if (same(B.edits[k], sent[k])) { delete B.edits[k]; delete B.base[k]; } else B.base[k] = get(find(d, tn(p[0]), +p[1]), p[2]); });   // typed again meanwhile: saved next
         B.savedNote = ''; B.settle = 0; take(d, true); FxApi.pre.put('budget', d); B.savedAt = new Date();
@@ -371,6 +385,7 @@
         settle(); return;
       }
       B.fail = (r && r.error) || 'The save did not finish.'; B.conflict = !!(r && r.conflict); B.again = false; B.after = '';
+      if (r && r.waiting) { refresh(); }
       if (r && r.locked) { B.srv.locked = B.d.locked = true; B.srv.canEdit = B.d.canEdit = false; paint(); } else bar();
     });
   }
@@ -385,11 +400,13 @@
   function open(el) {
     host = el; B = { d: null, srv: null, edits: {}, base: {}, sent: null, again: false, fail: '', conflict: false, err: '', badKey: '', error: '', open: { s0: true, s1: true, s2: true, s3: true }, tier: {}, tab: "sheet", step: 0, bad: [], badSig: '', savedAt: null, savedNote: '', settle: 0, leave: '', after: '', leaveBusy: false, onLeave: null };
     wire();
-    var mine = B, t0 = Date.now(), first = function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; B.notAllowed = !!(r && r.notAllowed); paint(); return; } take(r); B.ms = Date.now() - t0; paint(); };
+    var mine = B, t0 = Date.now(), first = function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; B.notAllowed = !!(r && r.notAllowed); paint(); return; } take(r); B.ms = Date.now() - t0; paint(); if (wantReview) { wantReview = false; AP.open(); } };
     var g = FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }); if (g && g.then) g.then(function () { if (B === mine && B.d && B.tab === 'info') paint(); });
     var c = FxApi.pre.get('budget'); if (c) { first(c.v); if (Date.now() - (c.at || 0) > 15000) refresh(); return; }
     paint(); (FxApi.pre.pending('budget') || FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(first);
   }
+  var wantReview = false;                              // Home asked for the review page
+  var AP = window.FxApprove.make({ B: function () { return B; }, SECS: SECS, money: money, money2: money2, pct: pct, part: part, same: same, dayFor: dayFor, rateFor: rateFor, tierOf: tierOf, num: num, val: val, box: box, dirty: dirty, busy: busy, take: take, refresh: refresh, paint: function () { if (B && host) paint(); }, bar: bar, total: function () { return shown(B.c.total, B.c0.total, B.srv.top.total); } });
   function wire() { if (host._bw) return; host._bw = 1; host.addEventListener('click', onClick); host.addEventListener('input', function (e) { if (B && !e.target.hasAttribute('data-t') && !e.target.hasAttribute('data-tier')) onType(e); }); host.addEventListener('change', function (e) { if (B) onChange(e); }); }
   function guard(to, proceed) {
     if (!B || !B.d || !B.d.canEdit) return true;
@@ -397,6 +414,6 @@
     if (B.sent) { B.leave = to; B.leaveBusy = true; B.onLeave = proceed; paint(); return false; }
     return true;
   }
-  window.FxBudget = { open: open, rehost: function (el) { host = el; wire(); paint(); }, guard: guard, dirty: dirty, busy: busy, pending: pending, refresh: refresh, isOpen: function () { return !!B; }, close: function () { B = null; host = null; },
+  window.FxBudget = { open: open, review: function () { if (B && B.d) AP.open(); else wantReview = true; }, rehost: function (el) { host = el; wire(); paint(); }, guard: guard, dirty: dirty, busy: busy, pending: pending, refresh: refresh, isOpen: function () { return !!B; }, close: function () { B = null; host = null; },
     stepName: function () { return B ? (B.tab === 'info' ? 'General Info · ' + STEPS[B.step] : 'Budget') : ''; }, _state: function () { return B; } };
 })();

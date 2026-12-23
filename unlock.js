@@ -5,6 +5,7 @@
   var W = null;
   // d = a budget or Globals answer (role, viewOnly). What a locked screen says.
   function bar(d, area, what) {
+    if (d.waiting && !(area === 'location' && d.locks && d.locks.contracts)) return '<div class="gnote2 lockbar">' + (what ? '<strong>' + esc(what) + ':</strong> ' : '') + '⏳ The budget is waiting for approval. Take it back on the Budget page to change this.</div>';
     var studio = d.role === 'Studio' && !d.viewOnly;
     return '<div class="gok block lockbar">' + (what ? '<strong>' + esc(what) + ':</strong> ' : '') + (studio ? '🔒 Locked. <button type="button" class="wrongbtn" data-unlock="' + area + '">Unlock</button>' : '🔒 Locked. Ask the Studio to unlock it.') + '</div>';
   }
@@ -26,7 +27,7 @@
     if (!W) { e.innerHTML = ''; return; }
     var t = text(W.area, W.k), ul = function (L) { return '<ul>' + L.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
     e.innerHTML = '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="Unlock"><strong>Unlock?</strong><p>This opens again for the line producer and the Studio:</p>' + ul(t.open) + '<p>What may no longer match:</p>' + ul(t.match) +
-      '<label class="gf">Why? (kept in the log)<input id="unWhy" maxlength="200" autocomplete="off" value="' + esc(W.why || '') + '"' + (W.busy ? ' disabled' : '') + '></label>' + (W.err ? '<div class="gerr" role="alert">' + esc(W.err) + '</div>' : '') +
+      '<label class="gf">Why? (the line producer sees this in the history)<input id="unWhy" maxlength="200" autocomplete="off" value="' + esc(W.why || '') + '"' + (W.busy ? ' disabled' : '') + '></label>' + (W.err ? '<div class="gerr" role="alert">' + esc(W.err) + '</div>' : '') +
       '<div class="gdbtn">' + (W.busy ? '<span class="gstat run" role="status">Unlocking…</span>' : '<button type="button" class="gsave" id="unGo">Unlock</button><button type="button" class="gback" id="unNo">Keep it locked</button>') + '</div></div></div>';
     document.getElementById('unWhy').focus();
     if (W.busy) return;

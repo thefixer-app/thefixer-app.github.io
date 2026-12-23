@@ -192,9 +192,10 @@
 
   function startHtml() {
     var d = S.data, steps = d.steps.filter(allowed), done = (d.progress || []).filter(allowed);
+    var bw = d.budget && window.FxApprove ? FxApprove.words(d.budget) : '';
     var next = steps.findIndex(function (x) { return done.indexOf(x) < 0; });
     var none = done.length === 0, left = steps.filter(function (x) { return done.indexOf(x) < 0; }).length;
-    return '<div class="col"><div class="hero"><div class="t"><span class="kick">START HERE</span>' +
+    return '<div class="col">' + waitingHtml() + '<div class="hero"><div class="t"><span class="kick">START HERE</span>' +
       '<span class="head">' + (none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
       '<span class="sub">' + (none ? 'Do these in order. Each one fills in the next.' : 'Open any step again, or take the tour.') + '</span></div>' +
       '<button class="bigbtn" id="tour">▶ Take the 2-minute tour</button></div>' +
@@ -202,11 +203,17 @@
       steps.map(function (x, n) {
         var isDone = done.indexOf(x) >= 0, isNext = n === next;
         return '<div class="step"><span class="mark' + (isDone ? ' done' : isNext ? ' next' : '') + '">' + (isDone ? '✓' : n + 1) + '</span>' +
-          '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + '</span><span class="d">' + esc(ONE[x][1]) + '</span></div>' +
+          '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + '</span><span class="d">' + esc(ONE[x][1]) + '</span>' + (x === 'Budget' && bw ? '<span class="bst' + (d.budget.state === 'approved' ? ' yes' : d.budget.state === 'sentback' ? ' back' : '') + '">' + esc(bw) + '</span>' : '') + '</div>' +
           '<button class="obtn" data-go="' + esc(x) + '">' + (isDone ? 'Open again' : isNext ? 'Start here →' : 'Open') + '</button></div>';
       }).join('') + '</div>';
   }
 
+  // the Studio's Home: budgets that wait for an answer, of the shows it can open
+  function waitingHtml() {
+    var L = S.support ? [] : (S.data.waiting || []); if (!L.length) return '';
+    return '<div class="homewait" id="homeWait"><strong>Waiting for approval</strong>' + L.map(function (w, i) { return '<div><span>' + esc((w.title || 'A show').toUpperCase()) + ' · budget' + (w.byName ? ' · sent by ' + esc(w.byName) : '') + (w.at ? ' · ' + esc(FxApprove.when(w.at)) : '') + '</span><button class="obtn" data-wait="' + i + '">Review it</button></div>'; }).join('') + '</div>';
+  }
+  function openWaiting(w) { FxBudget.review(); if (w.own) go('Budget'); else enterSupport(w.show, w.as, 'Budget'); }
   function overviewHtml(ph) {
     var s = S.data.show;
     var card = function (key, l, v, sub) { return '<div class="card' + (ph.key === key ? ' now' : '') + '"><span class="l">' + l + '</span><span class="v">' + esc(v) + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</div>'; };
@@ -246,7 +253,7 @@
     if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
     if (S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash); })) return;
     S.screen = x; S.menu = false;
-    if (x === 'home' && S.data) {} else if (S.data && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {
+    if (x === 'home' && S.data) {} else if (S.data && x !== 'Budget' && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {   // the Budget is ticked by its approval, not by opening it (Change 650)
       if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); if (!S.stale) FxApi.home.put(S.data); }
     }
     var h = x === 'home' ? '' : '#' + encodeURIComponent(x);
@@ -260,6 +267,7 @@
 
   function bindShell() {
     $app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-go')); }; });
+    $app.querySelectorAll('[data-wait]').forEach(function (b) { b.onclick = function () { openWaiting(S.data.waiting[+b.getAttribute('data-wait')]); }; });
     $app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute('data-tab'); render(); }; });
     $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -277,6 +285,13 @@
     });
   }
 
+  // The Budget page (or the back end) knows the status better than the copy Home was drawn from.
+  function budgetNow(a) {
+    if (!S.data || !a) return; S.data.budget = a; S.data.progress = (S.data.progress || []).filter(function (x) { return x !== 'Budget'; }); if (a.state === 'approved') S.data.progress.push('Budget');
+    if (S.data.waiting && !S.support && a.state !== 'waiting') S.data.waiting = S.data.waiting.filter(function (w) { return !w.own; });
+    if (S.support && S.home && S.home.waiting && a.state !== 'waiting') S.home.waiting = S.home.waiting.filter(function (w) { return w.show !== S.support.show; });
+    if (!S.support && !S.stale) FxApi.home.put(S.data);
+  }
   function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); }
   function fromHash() {
     var x = decodeURIComponent(location.hash.slice(1));
@@ -311,7 +326,7 @@
       if (!r.ok) { FxApi.setSupport(null); S.support = null; S.view = 'app'; render(); alert(r.error || 'Could not open that show.'); return; }
       if (!S.support) S.home = keep;
       S.support = { show: show, as: email, name: r.user.name, fixUntil: r.support ? r.support.fixUntil : 0 };
-      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio' };
+      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio', budget: r.budget };
       S.view = 'app'; S.tab = 'start'; S.screen = ONE[screen] && screen !== 'Support' ? screen : 'home';
       if (window.FxGlobals && S.screen === 'Globals' && step) FxGlobals.wantStep(step);
       render(); warm(); clearInterval(fixTimer); fixTimer = setInterval(tickFix, 20000);
@@ -361,7 +376,7 @@
         S.stale = false; S.data = null; S.view = 'signin'; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop(); render(); return;
       }
       var was = S.stale; S.stale = false; S.refreshFail = '';
-      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role };
+      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
       if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
       if (!S.support) FxApi.home.put(r);
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
@@ -370,7 +385,7 @@
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
       if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
         if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;
-        S.data.show = x.show; FxApi.home.put(Object.assign({}, r, { show: x.show }));
+        S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget); FxApi.home.put(Object.assign({}, r, { show: x.show }));
         if (S.view === 'app' && S.screen === 'home') render();
       });
     });
@@ -407,6 +422,6 @@
   if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   // The Something's wrong button hides while a window (or the tour card) is open; its own error lines keep their link.
-  try { new MutationObserver(function () { document.body.classList.toggle('winopen', !!document.querySelector('.gmodal, .orcard')); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-  window.FxApp = { state: S, render: render, reload: function () { load(); }, leave: function (to) { go(to); } };
+  try { new MutationObserver(function () { document.body.classList.toggle('winopen', !!document.querySelector('.gmodal, .orcard, #fxprint')); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, leave: function (to) { go(to); } };
 })();
