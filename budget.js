@@ -97,7 +97,7 @@
     B.d.tabs.forEach(function (tab, t) {
       var cat = null, g = null;
       tab.rows.forEach(function (w) {
-        if (w.cat) { cat = { t: t, code: w.c, name: w.d, groups: [], fr: [], total: null }; B.cats[t].push(cat); g = null; return; }
+        if (w.cat) { cat = { t: t, code: w.c, name: w.d, n: w.n, groups: [], fr: [], total: null }; B.cats[t].push(cat); g = null; return; }
         if (!cat) return;
         if (w.l) { cat.total = w; return; }
         if (/^f\d$/.test(w.k || '')) { cat.fr.push(w); return; }
@@ -163,14 +163,14 @@
       (hasI ? '<button type="button" class="bpill inc" data-o="i' + g.id + '" data-n="gi:' + id + '">' + esc(incText(g)) + '</button>' : '<span class="bdash">—</span>') + '</div>';
     if (B.open['f' + g.id] && hasF) h += tickList(g, 't');
     if (B.open['i' + g.id] && hasI) h += tickList(g, 'i');
-    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() && !g.head.k && g.lines.length ? addBtn(g.t, g.cat, g.code, g.name) : '');
+    if (op) h += g.lines.map(function (w) { return lineHtml(g.t, w, g, tier); }).join('') + (editable() && g.head.n ? addBtn(g.t, g.cat, g.code, g.name) : '');
     return h;
   }
   function catHtml(c) {
     var op = !!B.open['c' + c.code], fo = !!B.open['x' + c.code];
     var h = '<div class="brow bcat"><span class="bcode">' + esc(c.code) + '</span><button type="button" class="bname" data-o="c' + c.code + '" aria-expanded="' + op + '">' + tri(op) + esc(c.name) + '</button><span class="bgap"></span>' + n('c:' + c.code, 'bt') + n('cl:' + c.code, 'bloc') + '<span></span>' + n('ci:' + c.code, 'binc') + '</div>';
     if (!op) return h;
-    h += c.groups.map(groupHtml).join('') + (editable() ? addBtn(c.t, c.code, '', c.code + ' ' + c.name) : '');
+    h += c.groups.map(groupHtml).join('') + (editable() && c.n ? addBtn(c.t, c.code, '', c.code + ' ' + c.name) : '');
     if (c.fr.length) {
       h += '<div class="brow bfr"><span class="bcode">' + c.code.slice(0, 2) + '99</span><button type="button" class="bname" data-o="x' + c.code + '" aria-expanded="' + fo + '">' + tri(fo) + 'Fringes · from the ticked boxes</button><span class="bgap"></span>' + '<span class="bn bt" data-fr="' + c.t + '|' + c.code + '">' + esc(frTotal(c)) + '</span><span></span><span></span><span></span></div>';
       if (fo) h += '<div class="brow bfrh"><span></span><span></span><span class="bg4"></span><span>RATE</span><span class="bn">TICKED LINES</span><span class="bn">AMOUNT</span></div>' + c.fr.map(function (w) { return '<div class="brow bfrl"><span class="bcode">' + esc(w.c) + '</span><span class="bdesc">' + esc(w.d) + '</span><span class="bg4"></span><span>' + (/^f/.test(w.k) ? pct(w.f || 0) : '') + '</span>' + n('G:' + c.t + ':' + w.r) + n('H:' + c.t + ':' + w.r) + n('L:' + c.t + ':' + w.r, 'bloc') + '<span></span><span></span></div>'; }).join('');
