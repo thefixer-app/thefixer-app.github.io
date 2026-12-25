@@ -135,7 +135,8 @@ var FxApi = (function () {
     locationPreview: function (to) { return call('locationPreview', { to: to }); },
     saveLocation: function (to, from, confirm) { return call('saveLocation', { to: to, from: from, confirm: !!confirm }); },
     locationCheck: function () { return call('locationCheck'); },
-    reportProblem: function (p) { return call('reportProblem', p); },
+    // from = {screen, step} when the person asks from Help about the screen they came from
+    reportProblem: function (p, from) { if (from && from.screen) p = Object.assign({}, p, { ctx: Object.assign(context(), { screen: from.screen, step: from.step || '' }) }); return call('reportProblem', p); },
     supportShows: function () { return call('supportShows'); },
     supportFix: function (on) { return call('supportFix', { on: !!on }); },
     problems: function () { return call('problems'); },

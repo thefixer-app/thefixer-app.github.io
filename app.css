@@ -201,12 +201,11 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
 .gnote{display:block}
 .rv.dash{opacity:.5}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.5s}}
-/* Change 631: support bar, Something's wrong, location change window, Support screen */
+/* Change 631: support bar, Ask the Admin window, location change window, Support screen */
 .supbar{position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px;background:#b8860b;color:#111;font-weight:700;font-size:15px}
 .supbar .supbtns{display:flex;gap:8px}
 .supbar button{border:2px solid #111;background:transparent;color:#111;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;cursor:pointer}
 .supbar .supfix.on{background:#111;color:#ffd75e}
-.fab{position:fixed;left:16px;bottom:16px;z-index:850;border:0;border-radius:999px;padding:11px 18px;background:#ffb347;color:#1b2a40;font-weight:800;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer}
 .wrongbtn{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;margin-left:8px;cursor:pointer}
 .gmodal input#wrongNote{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;font-size:16px;border:1px solid rgba(255,255,255,.25);background:#22314a;color:var(--text);margin:8px 0}
 .gdlg.wide{max-width:640px;width:calc(100% - 32px)}
@@ -221,17 +220,15 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
 .piclay{margin-top:8px;max-height:420px;overflow:auto}
 .msg.small{font-size:14px;opacity:.85}
 .insup main{padding-top:8px}
-/* Change 632: loading text, saved-copy bar, save status, room under the page for the Something's wrong button */
+/* Change 632: loading text, saved-copy bar, save status */
 .loadmsg{max-width:420px;text-align:center;font-size:16px;opacity:.9;padding:0 16px}
 .loading .bigbtn{margin-top:4px}
 .stalebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(255,200,87,.16);color:#ffd98a;font-weight:600;font-size:14px}
 .stalebar button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;cursor:pointer}
 .gstat{margin-right:auto;font-size:14px;font-weight:700;min-width:0}
 .gstat.run{color:#ffc857}.gstat.ok{color:var(--ok)}.gstat.bad{color:#ff9d9d}
-main{padding-bottom:104px}
-.winopen .fab{display:none}
+main{padding-bottom:72px}
 @media (max-width:700px){
-  .fab{left:10px;bottom:10px;padding:7px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
   main{padding-bottom:76px}
 }
 
@@ -317,3 +314,18 @@ main{padding-bottom:104px}
 .prw.top{grid-template-columns:50px 1fr 110px 110px 100px}.prw.top:not(.hd){padding:1.4px 0}.prw.det{grid-template-columns:52px 1fr 52px 46px 46px 34px 78px 82px 82px}.prw.det .w{grid-column:2/9}
 .prw.hd{font-weight:700;font-size:9.5px;border-bottom:1px solid #111}.prw.sec{font-weight:700;background:#e8edf3;padding:4px 0}.prw.grp{font-weight:700}.prw.tot{font-weight:700;border-top:1px solid #111;border-bottom:1px solid #111}
 @media print{@page{size:letter portrait;margin:0}html,body{background:#fff!important}body.printing>*:not(#fxprint){display:none!important}#fxprint{position:static;overflow:visible;background:#fff}.pbar{display:none}.pwrap{margin:0;zoom:1!important}.ppage{margin:0;break-after:page;height:1055px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ppage:last-child{break-after:auto}}
+
+/* Change 660: the Install page, and the small Ask the Admin link beside Try again */
+.tryrow{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center}main .tryrow{justify-content:flex-start}
+.asklink{border:0;background:transparent;color:inherit;font-size:14px;font-weight:600;text-decoration:underline;padding:8px 4px;cursor:pointer}
+.incard{width:100%;max-width:460px;background:var(--card);border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:18px}
+a.linkbtn,.box .linkbtn{display:inline-block;align-self:flex-start}
+.loading .linkbtn{align-self:center}
+.inbig{font-size:22px;padding:22px 24px;width:100%}.bigbtn:disabled{opacity:.6}
+.insteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.insteps li{display:flex;gap:14px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.innum{flex:0 0 28px;height:28px;border-radius:50%;background:var(--acc);color:var(--acctext);font-weight:800;display:flex;align-items:center;justify-content:center}
+.inpic{flex:0 0 auto;min-width:40px;display:flex;gap:8px;align-items:center;justify-content:center}.insym{width:30px;height:30px;flex:0 0 auto}.insym.wide{width:44px}
+.inwords{min-width:0;font-size:17px;line-height:1.35}.inwords small{display:block;font-size:13px;opacity:.8;margin-top:4px}
+.inline{border:0;background:transparent;padding:0;color:var(--acc);font-weight:700;text-decoration:underline;cursor:pointer}.insel{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+#inCopied:empty{display:none}

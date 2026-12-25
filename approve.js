@@ -91,7 +91,7 @@
       var act = '';
       if (v.busy) act = '<div class="apwait" role="status"><div class="spin sm"></div><span>' + esc(v.busy) + '</span></div>';
       else if (!v.d && !v.fail) act = '<div class="apwait" role="status"><div class="spin sm"></div><span>Getting the latest numbers from the show file…</span></div>';
-      else if (v.fail) act = '<div class="gerr" role="alert">' + esc(v.fail) + '</div><div class="gbar">' + btn('reload', 'Try again', 1) + '</div>';
+      else if (v.fail) act = '<div class="gerr" role="alert">' + esc(v.fail) + '</div><div class="gbar">' + btn('reload', 'Try again', 1) + FxReport.link(v.fail) + '</div>';
       else if (deciding) act = v.back ? '<label class="gf">What should change? The line producer reads this.<textarea id="apNote" maxlength="500" rows="3">' + esc(v.note || '') + '</textarea></label><div class="gbar">' + btn('cancelback', 'Cancel') + btn('sendback', 'Send it back', 1) + '</div>' : '<div class="gbar">' + btn('back', 'Send back') + btn('approve', 'Approve version ' + ver, 1) + '</div>';
       else if (sending) act = '<label class="gf">Note to the Studio (you can leave it empty)<textarea id="apNote" maxlength="500" rows="2">' + esc(v.note || '') + '</textarea></label><div class="gbar">' + btn('send', 'Send for approval', 1) + '</div>';
       else if (a.state === 'waiting' && a.send) act = '<div class="gbar">' + btn('take', 'Take it back') + '</div>';

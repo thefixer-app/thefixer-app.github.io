@@ -1,4 +1,4 @@
-// The Fixer - "Something's wrong" button, layout picture, and the Studio Support screen (Change 631). Nothing typed is ever read here.
+// The Fixer - "Ask the Admin" (one button on Help, a small link where a screen did not load; Change 660), layout picture, and the Studio Support screen (Change 631). Nothing typed is ever read here.
 var FxReport = (function () {
   'use strict';
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -23,22 +23,28 @@ var FxReport = (function () {
     pic.boxes.forEach(function (b) { s += '<rect x="' + (+b[0]) + '" y="' + (+b[1]) + '" width="' + (+b[2]) + '" height="' + (+b[3]) + '" fill="none" stroke="' + (COL[b[4]] || '#999') + '" stroke-width="2"' + (b[4] === 'i' || b[4] === 's' ? ' stroke-dasharray="6 3"' : '') + '/>'; });
     return s + '</svg>';
   }
-  function btn(msg) { return '<button type="button" class="wrongbtn" data-wrong="' + esc(msg || '') + '">Something\'s wrong</button>'; }
-  function fab() { return '<button type="button" class="fab" data-wrong="" aria-label="Something\'s wrong">⚠ Something\'s wrong</button>'; }
+  function link(msg) { return ' <button type="button" class="asklink" data-wrong="' + esc(msg || '') + '">Ask the Admin</button>'; }   // only beside Try again, where a screen did not load
+  function ask() { return '<button type="button" class="bigbtn" id="askAdmin" data-wrong="" style="align-self:flex-start">Ask the Admin</button>'; }        // the Help page
+  // The screen the person was on before Help: names and box positions only. The names also survive a refresh.
+  var before = null, BK = 'fx_before';
+  function came(c) { before = { screen: c.screen, step: c.step || '', layout: layout(), vw: size().vw, vh: size().vh }; try { sessionStorage.setItem(BK, JSON.stringify([before.screen, before.step])); } catch (e) {} }
+  function cameFrom() { if (!before) { try { var b = JSON.parse(sessionStorage.getItem(BK) || 'null'); if (b && b[0]) before = { screen: String(b[0]), step: String(b[1] || '') }; } catch (e) {} } return before; }
+  function forget() { before = null; try { sessionStorage.removeItem(BK); } catch (e) {} }
+  function size() { var de = document.documentElement; return { vw: Math.min(de.scrollWidth, 4000), vh: Math.min(de.scrollHeight, 6000) }; }
   var host = null;
   function close() { if (host) { host.remove(); host = null; } }
-  function open(msg) {
+  function open(msg, from) {
     close();
+    var w = from && from.screen ? from.screen.replace(/^home/, 'Home') + (from.step ? ' › ' + from.step : '') : '';
     host = document.createElement('div'); host.className = 'gmodal';
-    host.innerHTML = '<div class="gdlg" role="dialog" aria-label="Something\'s wrong"><strong>Something\'s wrong</strong>' +
-      '<p>Tell the Studio in one line what you were doing. You can also leave it empty. We send the screen details for you, so you don\'t need a screen grab.</p>' +
-      '<input id="wrongNote" maxlength="300" placeholder="What happened? (optional)" autocomplete="off"><div class="gdbtn"><button id="wrongSend" class="gsave">Send</button><button id="wrongCancel" class="gback">Cancel</button></div><div id="wrongOut" role="status"></div></div>';
+    host.innerHTML = '<div class="gdlg" role="dialog" aria-label="Ask the Admin"><strong>Ask the Admin</strong>' +
+      '<p>Write your question in one line. You can also leave it empty. The details of the screen you were on go with it, so you don\'t need a screen grab.</p>' + (w ? '<p id="askFrom">You were on: <b>' + esc(w) + '</b></p>' : '') +
+      '<input id="wrongNote" maxlength="300" placeholder="Your question (optional)" autocomplete="off"><div class="gdbtn"><button id="wrongSend" class="gsave">Send</button><button id="wrongCancel" class="gback">Cancel</button></div><div id="wrongOut" role="status"></div></div>';
     document.body.appendChild(host);
     document.getElementById('wrongCancel').onclick = close;
     document.getElementById('wrongSend').onclick = function () {
       var b = this, note = document.getElementById('wrongNote').value; b.disabled = true; b.textContent = 'Sending…';
-      var de = document.documentElement;
-      FxApi.reportProblem({ kind: 'user', message: msg || 'Something is wrong', note: note, layout: layout(), vw: Math.min(de.scrollWidth, 4000), vh: Math.min(de.scrollHeight, 6000) }).then(function (r) {
+      FxApi.reportProblem({ kind: 'user', message: msg || 'Asked the Admin', note: note, layout: from && from.layout || layout(), vw: from && from.vw || size().vw, vh: from && from.vh || size().vh }, from).then(function (r) {
         var o = document.getElementById('wrongOut'); if (!o) return;
         if (r && r.ok) { host.querySelector('.gdbtn').innerHTML = '<button id="wrongDone" class="gsave">Close</button>'; document.getElementById('wrongDone').onclick = close; o.className = 'gok'; o.textContent = r.message; document.getElementById('wrongNote').style.display = 'none'; }
         else { b.disabled = false; b.textContent = 'Try again'; o.className = 'gerr'; o.textContent = (r && r.error) || 'It did not send. Try again.'; }
@@ -46,8 +52,8 @@ var FxReport = (function () {
     };
     document.getElementById('wrongNote').focus();
   }
-  document.addEventListener('click', function (e) { var el = e.target && e.target.closest ? e.target.closest('[data-wrong]') : null; if (el) { e.preventDefault(); open(el.getAttribute('data-wrong')); } });
-  return { fab: fab, btn: btn, open: open, close: close, layout: layout, svg: svg };
+  document.addEventListener('click', function (e) { var el = e.target && e.target.closest ? e.target.closest('[data-wrong]') : null; if (el) { e.preventDefault(); open(el.getAttribute('data-wrong'), el.id === 'askAdmin' ? cameFrom() : null); } });
+  return { link: link, ask: ask, came: came, forget: forget, open: open, close: close, layout: layout, svg: svg };
 })();
 
 // The Studio "Support" screen: pick any show in the Users list, see it as its LP or a team member, and read the Problems list.

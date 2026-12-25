@@ -234,7 +234,7 @@
   }
   function statusHtml() {
     if (B.sent) return '<span class="gstat run" role="status">Saving…</span>';
-    if (B.fail) return '<span class="gstat bad" role="alert">Not saved: ' + esc(B.fail) + ' What you typed is still here. ' + (B.conflict ? '<button type="button" class="wrongbtn" id="bReload">Reload the budget</button> ' : '<button type="button" class="wrongbtn" id="bTry">Try again</button> ') + FxReport.btn(B.fail) + '</span>';
+    if (B.fail) return '<span class="gstat bad" role="alert">Not saved: ' + esc(B.fail) + ' What you typed is still here. ' + (B.conflict ? '<button type="button" class="wrongbtn" id="bReload">Reload the budget</button> ' : '<button type="button" class="wrongbtn" id="bTry">Try again</button>') + '</span>';
     if (dirty()) return '<span class="gdirty gstat">● Unsaved changes</span>';
     if (B.savedAt) return '<span class="gstat ok" role="status">✓ Saved at ' + esc(clock(B.savedAt)) + (B.savedNote ? '. ' + esc(B.savedNote) : '') + '</span>';
     return '<span class="gstat"></span>';
@@ -270,7 +270,7 @@
   }
   function view() {
     if (!B || (!B.d && !B.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your budget…</div></div>';
-    if (!B.d) return '<div class="gerr">' + esc(B.error) + ' ' + (B.notAllowed ? '' : FxReport.btn(B.error)) + '</div>' + (B.notAllowed ? '' : '<button class="bigbtn" id="bRetry">Try again</button>');
+    if (!B.d) return '<div class="gerr">' + esc(B.error) + '</div>' + (B.notAllowed ? '' : '<div class="tryrow"><button class="bigbtn" id="bRetry">Try again</button>' + FxReport.link(B.error) + '</div>');
     return '<div class="bwrap"><div class="tabs"><button class="tab' + (B.tab === 'info' ? ' on' : '') + '" data-bt="info">General Info</button><button class="tab' + (B.tab === 'sheet' ? ' on' : '') + '" data-bt="sheet">Budget</button></div>' +
       AP.strip() + (B.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') +
       (B.bad.length ? '<div class="gnote2" id="bBad">' + B.bad.length + ' total' + (B.bad.length > 1 ? 's' : '') + ' on this page did not match the sheet. The sheet\'s numbers are shown and the Studio has been told.</div>' : '') +

@@ -81,7 +81,7 @@
     if (L.busy) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Checking what would change…</div></div></div></div>';
     if (L.saving) return '<div class="gmodal"><div class="gdlg" role="dialog"><div class="loadbox" role="status"><div class="spin"></div><div>Saving the location. The sheet is working out the currency, rate and fringes. This can take a few seconds…</div></div></div></div>';
     var p = L.preview;
-    if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + ' ' + FxReport.btn(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
+    if (L.error) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><div class="gerr">' + esc(L.error) + '</div><div class="gdbtn">' + (L.pending ? '<button id="locAgain" class="gsave">Try again</button>' : '') + '<button id="locClose" class="gback">Close</button></div></div></div>';
     if (!p) return '';
     if (p.blockedForLp) return '<div class="gmodal"><div class="gdlg" role="dialog"><strong>Location</strong><p>' + esc(p.message) + '</p><div class="gdbtn"><button id="locClose" class="gsave">OK</button></div></div></div>';
     var f = p.from, t = p.to;
@@ -187,7 +187,7 @@
   function clock(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
   function statusHtml() {
     if (G.sent) return '<span class="gstat run" id="gstat" role="status">Saving…</span>';
-    if (G.failMsg) return '<span class="gstat bad" id="gstat" role="alert">Not saved: ' + esc(G.failMsg) + ' What you typed is still here. <button type="button" class="wrongbtn" id="gtry">Try again</button> ' + FxReport.btn(G.failMsg) + '</span>';
+    if (G.failMsg) return '<span class="gstat bad" id="gstat" role="alert">Not saved: ' + esc(G.failMsg) + ' What you typed is still here. <button type="button" class="wrongbtn" id="gtry">Try again</button></span>';
     if (pending().length) return '<span class="gdirty gstat" id="gstat">● Unsaved changes</span>';
     if (G.savedAt) return '<span class="gstat ok" id="gstat" role="status">✓ Saved at ' + esc(clock(G.savedAt)) + (G.moved ? '. ' + esc(G.moved) : '') + '</span>';
     return '<span class="gstat" id="gstat"></span>';
@@ -202,11 +202,11 @@
 
   function view() {
     if (!G || (!G.d && !G.error)) return '<div class="loadbox" role="status"><div class="spin"></div><div>Loading your Globals…</div></div>';
-    if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div><button class="bigbtn" id="gretry">Try again</button>';
+    if (G.error && !G.d) return '<div class="gerr">' + esc(G.error) + '</div><div class="tryrow"><button class="bigbtn" id="gretry">Try again</button>' + FxReport.link(G.error) + '</div>';
     var pills = STEPS.map(function (s, i) { return '<button class="gpill' + (i === G.step ? ' on' : i < G.step ? ' past' : '') + '" data-gs="' + i + '">' + esc(s) + '</button>'; }).join('');
     return '<div class="gwrap"><div class="gpills">' + pills + '</div><div class="gcard" id="gcard">' +
       (G.step === 0 && locLocked() ? FxUnlock.bar(G.d, 'location', 'Location') : G.d.budgetLocked && G.step >= 3 ? FxUnlock.bar(G.d, 'globals') : '') +
-      (G.error ? '<div class="gerr">' + esc(G.error) + ' ' + FxReport.btn(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
+      (G.error ? '<div class="gerr">' + esc(G.error) + '</div>' : '') + stepHtml() + '<div id="gbarwrap">' + barHtml() + '</div></div>' +
       (G.leave ? (G.leaveBusy ? busyHtml() : leaveHtml()) : '') + locModal() + (G.d.viewOnly ? '<div class="gnote2">👁 Support view only. Nothing here can be changed.</div>' : '') + '</div>';
   }
   function busyHtml() {

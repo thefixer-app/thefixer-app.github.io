@@ -78,7 +78,7 @@
     return [['👋', 'Welcome to The Fixer', 'Everything for ' + title.toUpperCase() + ' lives here. This tour takes about two minutes.', 'home'],
       ['☰', 'The left menu', 'Home, Help, Permissions and Search sit at the top. Your other screens are A to Z below.', 'home'],
       ['🏠', 'Home', 'Home changes with the phase: Prep, Shoot, Post. What is due today is at the top.', 'home'],
-      ['❓', 'Help', ONE.Help[1], 'Help']]
+      ['❓', 'Help', ONE.Help[1] + ' The Ask the Admin button is there too.', 'Help']]
       .concat(TOUR_ORDER.filter(allowed).map(function (x) { return [ONE[x][0], x === 'Reports' ? 'Reports and Guides' : x, ONE[x][1], x]; }))
       .concat([['👁', 'Nothing goes out unseen', 'Every document is previewed before it is saved or sent.', 'home']]);
   }
@@ -87,6 +87,8 @@
   function render() {
     if (S.view === 'loading') { $app.innerHTML = loadingHtml(); bindLoading(); return; }
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
+    if (S.view === 'install') { closeScreens(); $app.innerHTML = FxInstall.html(); FxInstall.bind({ render: function () { if (S.view === 'install') render(); }, go: function () { history.replaceState(null, '', location.pathname + location.search); leaveInstall(); } }); return; }
+    if (S.view === 'loadfail') { $app.innerHTML = loadFailHtml(); bindLoadFail(); return; }
     $app.innerHTML = shellHtml();
     bindShell();
     if (S.screen === 'Support' && window.FxSupportUI) FxSupportUI.bind($app, supApp);
@@ -104,13 +106,19 @@
       (S.slow >= 1 ? '<div class="loadmsg" id="loadMsg">Still working. The first open of the day takes a little longer.</div>' : '') +
       (S.slow >= 2 ? '<button class="bigbtn" id="loadAgain" type="button">Try again</button>' : '') + '</div>';
   }
+  // The show could not be loaded. Still signed in: this is not the sign-in page's business.
+  function loadFailHtml() {
+    return '<div class="loading"><div class="loadmsg" role="alert">' + esc(S.err || 'Your show did not load.') + '</div><div class="tryrow"><button class="bigbtn" id="loadAgain" type="button">Try again</button>' + (window.FxReport ? FxReport.link(S.err) : '') + '</div>' +
+      '<button class="linkbtn" type="button" id="toSignin">Sign in with a different email</button></div>';
+  }
+  function bindLoadFail() { bindLoading(); document.getElementById('toSignin').onclick = function () { S.view = 'signin'; S.err = ''; render(); }; }
   function bindLoading() { var b = document.getElementById('loadAgain'); if (b) b.onclick = function () { load(); }; }
   // While the saved copy of Home is showing and the back end has not answered yet.
   function staleBarHtml() {
     if (!S.stale) return '';
     var msg = S.refreshFail ? 'Could not update just now. This is your saved Home.' : S.slow >= 1 ? 'Still working. The first open of the day takes a little longer.' : '';
     if (!msg) return '';
-    return '<div class="stalebar" role="status"><span>' + esc(msg) + '</span>' + ((S.refreshFail || S.slow >= 2) ? '<button type="button" id="staleAgain">Try again</button>' : '') + '</div>';
+    return '<div class="stalebar" role="status"><span>' + esc(msg) + '</span>' + ((S.refreshFail || S.slow >= 2) ? '<button type="button" id="staleAgain">Try again</button>' : '') + (S.refreshFail && window.FxReport ? FxReport.link(S.refreshFail) : '') + '</div>';
   }
 
   function signinHtml() {
@@ -127,9 +135,11 @@
           '<label>Email<input id="email" type="email" autocomplete="email" inputmode="email" required value="' + esc(S.email) + '"></label>' +
           '<button class="bigbtn" type="submit"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending…' : 'Send me a code') + '</button>') +
       (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
-      '<div class="msg small">The Studio can open your show to help you.</div></form></div>';
+      '<div class="msg small">The Studio can open your show to help you.</div>' + (codeStep ? '' : installLink()) + '</form></div>';
   }
 
+  // Only in a browser, never inside the installed app.
+  function installLink() { return window.FxInstall && !FxInstall.isApp() ? '<a class="linkbtn" id="toInstall" href="#install">Install the app</a>' : ''; }
   function bindSignin() {
     var f = document.getElementById('sf');
     var first = document.getElementById(S.view === 'code' ? 'code' : 'email'); if (first) first.focus();
@@ -179,7 +189,7 @@
       '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
       '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span><button class="pill" id="out">Sign out</button></span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
-      '</main>' + tourHtml() + (window.FxReport ? FxReport.fab() : '') + '</div>';
+      '</main>' + tourHtml() + '</div>';
   }
 
   function homeHtml(ph) {
@@ -222,7 +232,7 @@
       card('prep', 'PREP' + (ph.key === 'prep' ? ' · NOW' : ''), fmt(s.prepStart) + ' – ' + fmt(s.prepEnd), '42 days before the shoot') +
       card('shoot', 'SHOOT' + (ph.key === 'shoot' ? ' · NOW' : ''), fmt(s.shootStart) + ' – ' + fmt(s.shootEnd), '') +
       card('post', 'POST' + (ph.key === 'post' ? ' · NOW' : ''), s.postStart ? 'From ' + fmt(s.postStart) : 'Not set yet', '') +
-      (S.stale ? card('-', 'LINE PRODUCER', 'Loading…', '') : card('-', 'LINE PRODUCER', s.lpName || 'Not filled in yet', s.lpName ? '' : 'Add it in Globals')) +
+      (S.stale ? card('-', 'LINE PRODUCER', 'Loading…', '') : card('-', 'LINE PRODUCER', s.lpName || 'Not filled in yet', s.lpName ? '' : 'The Studio adds this.')) +
       '</div><p class="note">Information only. It fills in from the show file.</p>';
   }
 
@@ -232,7 +242,7 @@
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
     return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
       '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
-      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">The Studio can open your show to help you.</span><span class="sub">If something looks wrong, press <b>Something\'s wrong</b> at the bottom of any screen. The Studio gets the details, so you never need to send a screen grab.</span></div><div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
@@ -252,6 +262,7 @@
   function go(x, fromHash) {
     if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
     if (S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash); })) return;
+    if (x === 'Help' && S.screen !== 'Help' && S.tour == null && window.FxReport) FxReport.came(ctxNow());        // Ask the Admin on Help tells which screen the person came from
     S.screen = x; S.menu = false;
     if (x === 'home' && S.data) {} else if (S.data && x !== 'Budget' && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {   // the Budget is ticked by its approval, not by opening it (Change 650)
       if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); if (!S.stale) FxApi.home.put(S.data); }
@@ -278,7 +289,7 @@
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
     on('out', function () {
-      var out = function () { closeScreens(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); S.support = null; S.home = null; S.data = null; S.stale = false; loadSeq++; clearTimers(); S.view = 'signin'; S.email = ''; render(); };
+      var out = function () { closeScreens(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); if (window.FxReport && FxReport.forget) FxReport.forget(); S.support = null; S.home = null; S.data = null; S.stale = false; loadSeq++; clearTimers(); S.view = 'signin'; S.email = ''; render(); };
       if (S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('signout', out)) return;
       if (S.screen === 'Budget' && window.FxBudget && !FxBudget.guard('signout', out)) return;
       out();
@@ -297,7 +308,22 @@
     var x = decodeURIComponent(location.hash.slice(1));
     return ONE[x] && allowed(x) && (x !== 'Support' || isStudio()) ? x : 'home';
   }
-  window.addEventListener('popstate', function () { if (S.data) go(fromHash(), true); });
+  // ---------- the Install page: #install, with or without signing in ----------
+  function atInstall() { return location.hash === '#install' && !!window.FxInstall; }
+  function openInstall() {
+    if (S.view === 'app' && S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('home', openInstall)) return;    // unsaved changes: ask first
+    if (S.view === 'app' && S.screen === 'Budget' && window.FxBudget && !FxBudget.guard('home', openInstall)) return;
+    S.view = 'install'; S.menu = false; S.tour = null; FxInstall.open(); render(); window.scrollTo(0, 0);
+  }
+  function leaveInstall() {
+    FxInstall.leave();
+    if (S.data) { S.view = 'app'; S.screen = fromHash(); render(); warm(); } else start();
+  }
+  window.addEventListener('popstate', function () {
+    if (atInstall()) { if (S.view !== 'install') openInstall(); return; }
+    if (S.view === 'install') { leaveInstall(); return; }
+    if (S.data) go(fromHash(), true);
+  });
 
   // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
   function warm() { if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }).then(function () {          // then the budget, for the people who may see it
@@ -351,7 +377,8 @@
       S.support.fixUntil = r.fixUntil || 0; FxApi.pre.drop(); closeScreens(); render();
     });
   }
-  FxApi.setContext(function () { return { screen: S.support ? S.screen + ' (support)' : S.screen, step: (window.FxGlobals && FxGlobals.stepName ? FxGlobals.stepName() : '') || (window.FxBudget ? FxBudget.stepName() : '') }; });
+  function ctxNow() { return { screen: S.support ? S.screen + ' (support)' : S.screen, step: (window.FxGlobals && FxGlobals.stepName ? FxGlobals.stepName() : '') || (window.FxBudget ? FxBudget.stepName() : '') }; }
+  FxApi.setContext(ctxNow);
 
   // ---------- opening the app: draw something at once, then ask the back end ----------
   var loadSeq = 0, timers = [];
@@ -373,13 +400,16 @@
       clearTimers(); S.slow = 0;
       if (!r.ok) {
         if (S.stale && !r.signedOut) { S.refreshFail = r.error || 'Could not update.'; render(); return; }
-        S.stale = false; S.data = null; S.view = 'signin'; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop(); render(); return;
+        S.stale = false; S.data = null; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop();
+        if (S.view === 'install') return;       // leaving the Install page starts again
+        S.view = r.signedOut ? 'signin' : 'loadfail'; render(); return;
       }
       var was = S.stale; S.stale = false; S.refreshFail = '';
       S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
       if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
       if (!S.support) FxApi.home.put(r);
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
+      if (S.view === 'install') return;         // the show is ready for when the person leaves the Install page
       S.view = 'app'; if (!was) S.screen = fromHash(); else if (S.screen === 'home') S.screen = fromHash();
       render(); warm();
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
@@ -419,9 +449,8 @@
     });
   }
   // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
-  if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
+  function start() { if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
+  if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
-  // The Something's wrong button hides while a window (or the tour card) is open; its own error lines keep their link.
-  try { new MutationObserver(function () { document.body.classList.toggle('winopen', !!document.querySelector('.gmodal, .orcard, #fxprint')); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, leave: function (to) { go(to); } };
 })();
