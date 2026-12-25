@@ -195,9 +195,10 @@
   function homeHtml(ph) {
     var tabs = [['start', 'Start here'], ['today', 'Today'], ['overview', 'Overview']];
     var h = '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
-    if (S.tab === 'start') return h + startHtml();
-    if (S.tab === 'today') return h + '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span><button class="obtn" style="align-self:flex-start" data-tab="start">← Back to Start here</button></div>';
-    return h + overviewHtml(ph);
+    var phone = window.FxInstall ? FxInstall.phoneBox() : '';
+    if (S.tab === 'start') return h + startHtml() + phone;
+    if (S.tab === 'today') return h + '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span><button class="obtn" style="align-self:flex-start" data-tab="start">← Back to Start here</button></div>' + phone;
+    return h + overviewHtml(ph) + phone;
   }
 
   function startHtml() {
@@ -242,7 +243,7 @@
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
     return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
       '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
-      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
