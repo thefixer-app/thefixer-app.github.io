@@ -49,7 +49,7 @@ var FxInstall = (function () {
   function steps(d) {
     var add = ['', 'Leave <b>Open as Web App</b> on and tap <b>Add</b>'], home = [P.plus, 'Scroll down and tap <b>Add to Home Screen</b>'];
     if (d.kind === 'iphone') return d.v >= 26
-      ? [[(d.v >= 27 ? P.lines : P.dots) + P.share, 'Tap ' + (d.v >= 27 ? 'the <b>three lines</b> beside the web address' : 'the <b>three dots</b> beside the web address') + ', then <b>Share</b>', 'If you see the Share symbol already, tap that.'], home, add]
+      ? [[(d.v >= 27 ? P.lines : P.dots) + P.share, 'Tap ' + (d.v >= 27 ? 'the <b>three lines on the left</b> of the web address' : 'the <b>three dots on the right</b> of the web address') + ', then <b>Share</b>', 'If you see the Share symbol already, tap that.'], home, add]
       : [[P.share, 'Tap <b>Share</b> in the bar'], home, ['', 'Tap <b>Add</b>']];
     if (d.kind === 'ipad') return [[P.share, 'Tap <b>Share</b> in the bar'], d.v >= 27 ? [P.plus, 'Tap <b>View More</b>, then <b>Add to Home Screen</b>'] : d.v >= 26 ? [P.dots + P.plus, 'Tap <b>More</b>, then <b>Add to Home Screen</b>'] : [P.plus, 'Tap <b>Add to Home Screen</b>'], d.v >= 26 ? add : ['', 'Tap <b>Add</b>']];
     if (d.kind === 'mac-safari') return [['', 'In the menu bar at the top, click <b>File</b>'], [P.dock, 'Click <b>Add to Dock</b>, then <b>Add</b>']];
@@ -91,7 +91,7 @@ var FxInstall = (function () {
       return '<button type="button" class="bigbtn inbig" id="inBtn"' + (st === 'ready' ? '' : ' disabled') + '>' + (st === 'waiting' ? 'Getting ready…' : st === 'installing' ? 'Installing…' : 'Install The Fixer') + '</button>';
     }
     if (/^(firefox|other)$/.test(d.kind)) return head + '<div class="msg">Open this page in Chrome or Edge.</div>' + COPY + copyNote();
-    return head + list(d) + (d.kind === 'mac-safari' ? '' : openPart(d, '<div class="msg small">' + (d.kind === 'iphone' ? 'Not in the list? Scroll to its end and tap <b>Edit Actions</b>. ' : '') + (/^ios-/.test(d.kind) ? 'Not in the list? ' : 'Opened from a mail or a chat? ') + openBtn(d, 'inline') + ' first.</div>'));
+    return head + list(d) + (d.kind === 'mac-safari' ? '' : openPart(d, '<div class="msg small">' + (d.kind === 'iphone' ? 'No Add to Home Screen? Tap <b>View More</b>, or scroll to the end and tap <b>Edit Actions</b>. ' : '') + (/^ios-/.test(d.kind) ? 'Not in the list? ' : 'Opened from a mail or a chat? ') + openBtn(d, 'inline') + ' first.</div>'));
   }
   function html() {
     var d = here(), brand = '<div class="brand" style="padding:0">THE FIXER</div>';

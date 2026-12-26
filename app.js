@@ -10,7 +10,7 @@
     'Cash Flow: Summary': ['📈', 'Spread every budget line across the weeks. The Studio approves it.'],
     'Cash Flow: Weekly': ['🗓', 'Each week, send your money request. Held lines must be fixed before it goes.'],
     'Contracts': ['✍', 'Make, send and countersign every deal. Signed copies file themselves.'],
-    'Approvals': ['✅', 'Get cast, wardrobe, makeup & hair, lookbooks, locations and breakage approved, and see each answer.'],
+    'Approvals': ['✅', 'Get breakage, cast, locations, lookbooks, makeup & hair and wardrobe approved, and see each answer.'],
     'Schedule': ['🎬', 'Strip board, DOOD, call sheets, Production Reports and the Calendar.'],
     'Transactions': ['🧾', 'Log what you spend, add receipt photos and code each payment to a budget line.'],
     'Inventory': ['📦', 'Request, pick up, check in and track studio props and wardrobe.'],
@@ -23,13 +23,13 @@
     'Help': ['❓', 'Ask anything in your own words. Answers cover only what you can open.'],
     'Support': ['🛟', 'Open any show to help, without asking anyone for a screen grab.']
   };
-  var APPROVE = ['Cast', 'Wardrobe', 'Makeup & Hair', 'Lookbooks', 'Locations', 'Breakage (anything over the approved budget)'];
-  var TOP = ['Home', 'Help', 'Permissions', 'Search'];
+  var APPROVE = ['Breakage (anything over the approved budget)', 'Cast', 'Locations', 'Lookbooks', 'Makeup & Hair', 'Wardrobe'];
+  var TOP = ['Home', 'Help', 'Search'];
   function isStudio() { return !!(S.data && S.data.realRole === 'Studio'); }
   // A team member does not see the Budget at all until Permissions exists (the back end refuses it too).
   function allowed(x) { return x !== 'Budget' || !(S.data && /^team$/i.test(S.data.user.role || '')); }
   function topList() { return isStudio() ? TOP.concat(['Support']) : TOP; }
-  var GROUPS = [['GENERAL', ['Approvals', 'Contracts', 'Globals', 'Incentives', 'Inventory', 'Reports', 'Schedule']],
+  var GROUPS = [['GENERAL', ['Approvals', 'Contracts', 'Globals', 'Incentives', 'Inventory', 'Permissions', 'Reports', 'Schedule']],
     ['MONEY', ['Budget', 'Cash Flow: Summary', 'Cash Flow: Weekly', 'Transactions']],
     ['WRAP', ['Actualization', 'Wrap Checklist']]];
   var TOUR_ORDER = ['Globals', 'Budget', 'Cash Flow: Summary', 'Contracts', 'Approvals', 'Schedule', 'Cash Flow: Weekly', 'Transactions', 'Inventory', 'Search', 'Reports', 'Wrap Checklist', 'Actualization', 'Incentives', 'Permissions'];
@@ -76,7 +76,7 @@
   function tourSteps() {
     var title = S.data ? S.data.show.title || 'your show' : 'your show';
     return [['👋', 'Welcome to The Fixer', 'Everything for ' + title.toUpperCase() + ' lives here. This tour takes about two minutes.', 'home'],
-      ['☰', 'The left menu', 'Home, Help, Permissions and Search sit at the top. Your other screens are A to Z below.', 'home'],
+      ['☰', 'The left menu', 'Home, Help and Search sit at the top. Your other screens are A to Z below.', 'home'],
       ['🏠', 'Home', 'Home changes with the phase: Prep, Shoot, Post. What is due today is at the top.', 'home'],
       ['❓', 'Help', ONE.Help[1] + ' The Ask the Admin button is there too.', 'Help']]
       .concat(TOUR_ORDER.filter(allowed).map(function (x) { return [ONE[x][0], x === 'Reports' ? 'Reports and Guides' : x, ONE[x][1], x]; }))
