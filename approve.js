@@ -31,10 +31,11 @@
 
     // ---- "Check these": warnings only ----
     function checks() {
-      var B = H.B(), d = B.d, o = [], M = window.FxBudgetMath, empty = [], hand = [], lp = d.role !== 'Studio', R = rv().d || {};
+      var B = H.B(), d = B.d, o = [], M = window.FxBudgetMath, empty = [], hand = [], twice = [], lp = d.role !== 'Studio', R = rv().d || {};
       Object.keys(B.groups).forEach(function (k) {
         var g = B.groups[k], tier = H.tierOf(g);
         g.lines.forEach(function (w) {
+          var tw = !w.hid && H.twice(w); if (tw) twice.push({ t: g.t, r: w.r, g: g, c: w.c, d: String(w.d || g.name || '').trim() + (w.p ? ' · ' + w.p : ''), x: tw.all + ' ' + tw.u + ' counted · ' + H.num('G:' + g.t + ':' + w.r) });      // everybody sees these, lines set by the Studio too
           if (!/^[ALNC]$/.test(w.k || '') || !/^\d{4}(-\d{2})?$/.test(w.c) || w.hid || (lp && w.s === 'OV')) return;
           var n = M.amount(w) || 0, r = M.rate(w) || 0, it = { t: g.t, r: w.r, g: g, c: w.c, d: String(w.d || g.name || '').trim() + (w.p ? ' · ' + w.p : '') }, lab = typeof w.a === 'string' && H.part(w.a);
           // Change 676: only a line somebody worked on. A line nobody touched holds 1 or a Globals choice, and X 1.
@@ -45,7 +46,8 @@
           if (sr && !(typeof w.f === 'string' && H.part(w.f)) && !H.same(w.f, M.value(H.part(sr).v))) hand.push(Object.assign({}, it, { x: 'rate ' + H.money(+w.f) + ', Globals ' + H.part(sr).v }));
         });
       });
-      var add = function (t, L, go) { o.push({ t: t, L: L || [], go: go }); };
+      var add = function (t, L, go, show) { o.push({ t: t, L: L || [], go: go, show: show }); };
+      if (twice.length) add(twice.length + (twice.length === 1 ? ' line may count its days or weeks' : ' lines may count their days or weeks') + ' twice. X is how many people or items.', twice, null, true);
       if ((R.errs || []).length) add('The sheet shows an error at ' + R.errs.join(', ') + '. It counts as $0.');
       if (R.mode) add('The show file shows only part of the lines (Scope view). The total is not complete.');
       if (Math.abs(+H.total() || 0) < 0.005) add('The budget total is $0.');
@@ -61,7 +63,7 @@
       var L = checks(), B = H.B(); if (!L.length) return '<div class="gok">✓ Nothing to check.</div>';
       return '<ul class="apchk">' + L.map(function (x, i) {
         if (!x.L.length) return '<li>' + esc(x.t) + (x.go ? ' <button type="button" class="glink" data-apgo="' + x.go + '">Open ' + x.go + '</button>' : '') + '</li>';
-        var op = !!(B.rv.open || {})[i];
+        var o = (B.rv.open || {})[i], op = o === undefined ? !!x.show : o;
         return '<li><button type="button" class="glink" data-apopen="' + i + '" aria-expanded="' + op + '">' + (op ? '▾' : '▸') + ' ' + esc(x.t) + '</button>' + (op ? '<div class="aplist">' + x.L.slice(0, 600).map(function (it) { return '<button type="button" data-apline="' + it.g.id + '|' + it.t + '|' + it.r + '"><b>' + esc(it.c) + '</b> ' + esc(it.d) + (it.x ? ' <em>' + esc(it.x) + '</em>' : '') + '</button>'; }).join('') + '</div>' : '') + '</li>';
       }).join('') + '</ul>';
     }
@@ -169,7 +171,7 @@
     function onClick(el) {                             // true = it was ours
       var a = function (x) { return el.getAttribute(x); }, B = H.B(), q;
       if (a('data-ap')) { click(a('data-ap')); return true; }
-      if (a('data-apopen') !== null) { keep(); var o = rv().open || (rv().open = {}); o[a('data-apopen')] = !o[a('data-apopen')]; H.paint(); return true; }
+      if (a('data-apopen') !== null) { keep(); var o = rv().open || (rv().open = {}); o[a('data-apopen')] = a('aria-expanded') !== 'true'; H.paint(); return true; }
       if (a('data-apgo')) { if (window.FxApp) window.FxApp.leave(a('data-apgo')); return true; }
       if ((q = a('data-apline'))) { q = q.split('|'); var g = B.groups[q[0]]; B.open['s' + g.t] = B.open['c' + g.cat] = B.open['g' + g.id] = true; leaving(); B.tab = 'sheet'; B.rv = null; H.paint(); var e = document.querySelector('[data-row="' + q[1] + '|' + q[2] + '"]'); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('apmark'); } return true; }
       return false;

@@ -353,3 +353,8 @@ main .phonebox{flex-direction:row;flex-wrap:wrap;align-items:center;justify-cont
 @media(max-width:700px){.inparts{grid-template-columns:1fr}}
 .inline{border:0;background:transparent;padding:0;color:var(--acc);font-weight:700;text-decoration:underline;cursor:pointer}.insel{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 #inCopied:empty{display:none}
+/* Change 679: days counted twice, right under X */
+.btw{grid-column:6 / -1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;color:#ffc857;font-size:13px;font-weight:700;line-height:1.35}.btw:empty{display:none}.btw .gback{padding:4px 12px;font-size:13px}
+@media (min-width:701px) and (max-width:1200px){.bline>.btw{grid-column:2 / -1;max-width:460px}}
+.edpan .btw{font-size:16px;font-weight:600}.edpan .btw .gback{min-height:46px;font-size:16px;padding:8px 18px}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){.bline>.btw{grid-column:1 / -1}}

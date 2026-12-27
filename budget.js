@@ -36,6 +36,20 @@
     for (var i = 0; i < want.length; i++) { var l = B.d.g.rates.filter(function (x) { return part(x).n.toLowerCase() === (tier + (want[i] ? ' ' + want[i] : '')).toLowerCase(); })[0]; if (l) return l; }
     return '';
   }
+  // Change 679: the days (or weeks) are in Amount and the same number is in X again: 6 days x 6 = 36 days. Only a warning, it may be right (6 people for 6 days).
+  function twice(w) {
+    if (!w || !/^[ALNC]$/.test(w.k || '')) return null;
+    var n = M.amount(w), x = w.x === '' || w.x == null ? 0 : Number(w.x), lab = typeof w.a === 'string' && part(w.a), u = w.u === 'Weekly' ? 'week' : w.u === 'Daily' ? 'day' : '';
+    if (!(n > 1) || !(Math.abs(n - x) < 1e-9)) return null;
+    if (lab) u = u || (/week/i.test(lab.n) ? 'week' : 'day');
+    else if (!u || !B.d.g.days.some(function (l) { var p = part(l); return p && new RegExp(u, 'i').test(p.n) && same(p.v, n); })) return null;
+    return { n: n, u: u + 's', all: (Math.round(n * x * 100) / 100).toLocaleString('en-US') };
+  }
+  function twHtml(t, r) {                               // right under X; the button only where this person can type X
+    var w = find(B.d, t, r), q = twice(w); if (!q) return '';
+    return '<span>⚠ This counts ' + q.n + ' ' + q.u + ' x ' + q.n + ' = ' + q.all + ' ' + q.u + '. X is how many people or items.</span>' + ((B.ed || boxes()) && editable() && (w.e || 0) & 4 ? '<button type="button" class="gback" data-x1="' + t + '|' + r + '">Make X 1</button>' : '');
+  }
+  function tw(t, r) { return '<div class="btw" data-tw="' + t + '|' + r + '">' + twHtml(t, r) + '</div>'; }
   function tiers() { var o = []; B.d.g.rates.forEach(function (l) { var s = stem(part(l).n); if (o.indexOf(s) < 0) o.push(s); }); return o; }
   function tierOf(g) { var t = ''; g.lines.forEach(function (w) { var p = typeof w.f === 'string' && part(w.f); if (p && !t) t = stem(p.n); }); return t || B.tier[g.id] || ''; }
 
@@ -155,7 +169,7 @@
       '<span>' + esc(w.p || '') + '</span><span class="bcell">' + amountCell(t, w, ed) + '</span>' +
       '<span>' + (ed & 2 ? '<select class="bin" data-e="' + id + 'unit" aria-label="Unit">' + opts((UNITS.indexOf(w.u || '') < 0 ? [[w.u || '', w.u || '—']] : []).concat(UNITS.map(function (u) { return [u, u]; })), w.u || '') + '</select>' : esc(w.u || '')) + '</span>' +
       '<span>' + (ed & 4 ? '<input class="bin" inputmode="decimal" data-e="' + id + 'x" value="' + esc(w.x === undefined ? '' : w.x) + '" aria-label="X">' : esc(w.x === undefined ? '' : w.x)) + '</span>' +
-      '<span class="bcell">' + rateCell(t, w, ed, tier) + '</span>' + n('G:' + t + ':' + w.r) + (w.h && g.tot.length > 1 ? n('H:' + t + ':' + w.r) + n('L:' + t + ':' + w.r, 'bloc') : '<span></span><span></span>') + '<span></span><span></span></div>';
+      '<span class="bcell">' + rateCell(t, w, ed, tier) + '</span>' + n('G:' + t + ':' + w.r) + (w.h && g.tot.length > 1 ? n('H:' + t + ':' + w.r) + n('L:' + t + ':' + w.r, 'bloc') : '<span></span><span></span>') + '<span></span><span></span>' + tw(t, w.r) + '</div>';
   }
   function tickList(g, k, inPanel) {
     var m = marks(g, k), ed = (inPanel ? editable() : boxes()) && m.rows.some(function (w) { return w.e & (k === 't' ? 32 : 64); });
@@ -246,7 +260,7 @@
       if (e & 16) h += edField('Description', '<input class="bin" data-e="' + id + 'desc" value="' + esc(raw(id + 'desc', w.d === undefined ? '' : w.d)) + '" maxlength="120" autocomplete="off" aria-label="Description">');
       if (e & 1) h += edField('Amount', edGlob(t, w, 'amt', dayFor(w)));
       if (e & 2) h += edField('Unit', '<select class="bin" data-e="' + id + 'unit" aria-label="Unit">' + opts((UNITS.indexOf(w.u || '') < 0 ? [[w.u || '', w.u || '—']] : []).concat(UNITS.map(function (u) { return [u, u]; })), w.u || '') + '</select>');
-      if (e & 4) h += edField('X', '<input class="bin" inputmode="decimal" autocomplete="off" data-e="' + id + 'x" value="' + esc(raw(id + 'x', w.x === undefined ? '' : w.x)) + '" aria-label="X">');
+      if (e & 4) h += edField('X', '<input class="bin" inputmode="decimal" autocomplete="off" data-e="' + id + 'x" value="' + esc(raw(id + 'x', w.x === undefined ? '' : w.x)) + '" aria-label="X">' + tw(t, w.r));
       if (e & 8) h += edField('Rate', edGlob(t, w, 'rate', rateFor(w, tierOf(g))));
       if (w.ad && !w.G) h += '<button type="button" class="gback edrm" data-rm="' + B.ed.id + '">Remove this line</button>';
     } else { var q = B.groups[B.ed.id.slice(1)]; name = q.code + ' ' + String(q.name || '').trim(); h = tickList(q, k === 'f' ? 't' : 'i', true); }
@@ -347,11 +361,13 @@
     if (f && (B && (B.ed || B.line))) { var e2 = host.querySelector(f); if (e2) { e2.focus({ preventScroll: true }); try { if (c) e2.setSelectionRange(c[0], c[1]); } catch (z) {} } }
     host.querySelectorAll('[data-some]').forEach(function (c) { c.indeterminate = true; });
   }
-  function bar() { var w = document.getElementById('bbarwrap'), e = document.getElementById('edErr'), k = document.getElementById('edOk'); if (w) w.innerHTML = B.tab === 'review' ? '' : barHtml(); if (e) e.innerHTML = edErr(); if (k) k.disabled = !!B.badKey; }
+  // the bar is only drawn again when it says something else: otherwise the Save button was replaced under the finger and the first click did nothing (679)
+  function bar() { var w = document.getElementById('bbarwrap'), e = document.getElementById('edErr'), k = document.getElementById('edOk'), h; h = B.tab === 'review' ? '' : barHtml(); if (w && w._h !== h) { w.innerHTML = h; w._h = h; } if (e) e.innerHTML = edErr(); if (k) k.disabled = !!B.badKey; }
   function numbers() {
     if (!host) return;
     host.querySelectorAll('[data-n]').forEach(function (e) { var v = num(e.getAttribute('data-n')); if (e.textContent !== v) e.textContent = v; });
     host.querySelectorAll('[data-fr]').forEach(function (e) { var p = e.getAttribute('data-fr').split('|'), c = B.cats[+p[0]].filter(function (q) { return q.code === p[1]; })[0]; e.textContent = frTotal(c); });
+    host.querySelectorAll('[data-tw]').forEach(function (e) { var p = e.getAttribute('data-tw').split('|'), h = twHtml(+p[0], +p[1]); if (e.innerHTML !== h) e.innerHTML = h; });
     host.querySelectorAll('[data-tot]').forEach(function (e) { e.textContent = edTotal(); });
     bar();
   }
@@ -405,6 +421,11 @@
       if (cv.value !== '' && B.badKey !== 'cont') to = q === 'd' ? String(Math.round(B.c.cont * 100) / 100) : base ? String(Math.round(B.c.cont / base * 100000) / 1000) : '';
       host.querySelectorAll('[data-cm]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-cm') === q)); });
       cv.value = to; if (B.ed) B.ed.raw.cont = to; setCont(q, to); return;
+    }
+    if ((q = a('data-x1'))) {                          // the same as typing 1 in X
+      var ac = document.activeElement; if (ac && host.contains(ac) && ac.tagName === 'INPUT') ac.blur();       // what was being typed is taken first
+      q = q.split('|'); var xk = q.join('|') + '|x'; edNote(+q[0], +q[1], 'x'); if (B.ed) delete B.ed.raw[xk]; if (B.badKey === xk) { B.err = ''; B.badKey = ''; }
+      set(+q[0], +q[1], 'x', 1); redrawRow(+q[0], +q[1]); if (!B.ed) { var xi = host.querySelector('input[data-e="' + xk + '"]'); if (xi) xi.focus({ preventScroll: true }); } return;
     }
     if ((q = a('data-own'))) { q = q.split('|'); var w = find(B.d, +q[0], +q[1]); if (q[2] === 'amt' && w.k === 'N') { B.err = 'This line only works with a Globals choice. Pick one from the ▾ list.'; bar(); return; } edNote(+q[0], +q[1], q[2]); if (B.ed) delete B.ed.raw[q.join('|')]; set(+q[0], +q[1], q[2], M.value(part(get(w, q[2])).v)); redrawRow(+q[0], +q[1]); var i = host.querySelector('input[data-e="' + q.join('|') + '"]'); if (i) { i.focus(); i.select(); } return; }
     if ((q = a('data-use'))) { q = q.split('|'); var w2 = find(B.d, +q[0], +q[1]), g = Object.keys(B.groups).map(function (k) { return B.groups[k]; }).filter(function (x) { return x.lines.indexOf(w2) >= 0; })[0]; edNote(+q[0], +q[1], q[2]); if (B.ed) { delete B.ed.raw[q.join('|')]; if (B.badKey === q.join('|')) { B.err = ''; B.badKey = ''; } } set(+q[0], +q[1], q[2], q[2] === 'amt' ? dayFor(w2) : rateFor(w2, tierOf(g))); redrawRow(+q[0], +q[1]); return; }
@@ -478,11 +499,11 @@
     paint(); (FxApi.pre.pending('budget') || FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(first);
   }
   var wantReview = false;                              // Home asked for the review page
-  var AP = window.FxApprove.make({ B: function () { return B; }, SECS: SECS, money: money, money2: money2, pct: pct, part: part, same: same, dayFor: dayFor, rateFor: rateFor, tierOf: tierOf, num: num, val: val, box: box, dirty: dirty, busy: busy, take: take, refresh: refresh, paint: function () { if (B && host) paint(); }, bar: bar, total: function () { return shown(B.c.total, B.c0.total, B.srv.top.total); } });
+  var AP = window.FxApprove.make({ B: function () { return B; }, SECS: SECS, money: money, money2: money2, pct: pct, part: part, same: same, dayFor: dayFor, twice: twice, rateFor: rateFor, tierOf: tierOf, num: num, val: val, box: box, dirty: dirty, busy: busy, take: take, refresh: refresh, paint: function () { if (B && host) paint(); }, bar: bar, total: function () { return shown(B.c.total, B.c0.total, B.srv.top.total); } });
   var seen = null;                                     // turned sideways, or the keyboard came up: draw again only when phone <-> computer changes
   function turn() { fit(); if (B && host && B.d && seen !== null && seen !== phone()) paint(); seen = phone(); }
   if (window.addEventListener) { window.addEventListener('resize', turn); if (window.visualViewport) { visualViewport.addEventListener('resize', turn); visualViewport.addEventListener('scroll', fit); } }
-  function wire() { fit(); seen = phone(); if (host._bw) return; host._bw = 1; host.addEventListener('click', onClick); host.addEventListener('input', function (e) { if (B && !e.target.hasAttribute('data-t') && !e.target.hasAttribute('data-tier')) onType(e); }); host.addEventListener('change', function (e) { if (B) onChange(e); }); }
+  function wire() { fit(); seen = phone(); if (host._bw) return; host._bw = 1; host.addEventListener('click', onClick); host.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('[data-x1]')) e.preventDefault(); }); host.addEventListener('input', function (e) { if (B && !e.target.hasAttribute('data-t') && !e.target.hasAttribute('data-tier')) onType(e); }); host.addEventListener('change', function (e) { if (B) onChange(e); }); }
   function guard(to, proceed) {                         // true = go on
     if (B && B.d && B.tab === 'review' && AP.unsent()) { B.leave = to; B.leaveSend = true; B.leaveBusy = false; B.onLeave = proceed; paint(); return false; }
     if (!B || !B.d || !B.d.canEdit) return true;
