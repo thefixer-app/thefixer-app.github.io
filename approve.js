@@ -31,30 +31,30 @@
 
     // ---- "Check these": warnings only ----
     function checks() {
-      var B = H.B(), d = B.d, o = [], M = window.FxBudgetMath, noRate = [], rest = [], noAmt = [], hand = [], lp = d.role !== 'Studio', R = rv().d || {};
+      var B = H.B(), d = B.d, o = [], M = window.FxBudgetMath, empty = [], hand = [], lp = d.role !== 'Studio', R = rv().d || {};
       Object.keys(B.groups).forEach(function (k) {
-        var g = B.groups[k], tier = H.tierOf(g), used = g.lines.some(function (w) { return Math.abs(+w.G || 0) > 0; });
+        var g = B.groups[k], tier = H.tierOf(g);
         g.lines.forEach(function (w) {
           if (!/^[ALNC]$/.test(w.k || '') || !/^\d{4}(-\d{2})?$/.test(w.c) || w.hid || (lp && w.s === 'OV')) return;
           var n = M.amount(w) || 0, r = M.rate(w) || 0, it = { t: g.t, r: w.r, g: g, c: w.c, d: String(w.d || g.name || '').trim() + (w.p ? ' · ' + w.p : '') }, lab = typeof w.a === 'string' && H.part(w.a);
-          if (n && !r) (used || (!lab && n !== 1) ? noRate : rest).push(it); else if (r && !n) noAmt.push(it);
+          // Change 676: only a line somebody worked on. A line nobody touched holds 1 or a Globals choice, and X 1.
+          if (!r && (w.ad || (!lab && n && n !== 1) || (w.x !== undefined && +w.x !== 1))) empty.push(Object.assign({}, it, { x: 'no rate' })); else if (r && !n) empty.push(Object.assign({}, it, { x: 'no amount' }));
           if (!r) return;
           var sd = H.dayFor(w), sr = H.rateFor(w, tier);
           if (sd && !lab && w.a !== undefined && !H.same(w.a, H.part(sd).v)) hand.push(Object.assign({}, it, { x: 'days ' + w.a + ', Globals ' + H.part(sd).v }));
           if (sr && !(typeof w.f === 'string' && H.part(w.f)) && !H.same(w.f, M.value(H.part(sr).v))) hand.push(Object.assign({}, it, { x: 'rate ' + H.money(+w.f) + ', Globals ' + H.part(sr).v }));
         });
       });
-      var add = function (t, L, go) { o.push({ t: t, L: L || [], go: go }); }, s = function (L) { return L.length === 1 ? '1 line has' : L.length + ' lines have'; };
+      var add = function (t, L, go) { o.push({ t: t, L: L || [], go: go }); };
       if ((R.errs || []).length) add('The sheet shows an error at ' + R.errs.join(', ') + '. It counts as $0.');
       if (R.mode) add('The show file shows only part of the lines (Scope view). The total is not complete.');
       if (Math.abs(+H.total() || 0) < 0.005) add('The budget total is $0.');
       if (String(d.cont.s) === '') add('Contingency is not set.');
       if (!d.g.loc) add('The location is not set.', null, 'Globals');
       var q = window.FxApi.pre.get('globals'), gl = q && q.v; if (gl && gl.company && !gl.company.llcName) add('Your company is not filled in.', null, 'Globals');
-      if (noRate.length) add(s(noRate) + ' an amount and no rate.', noRate);
-      if (noAmt.length) add(s(noAmt) + ' a rate and no amount.', noAmt);
+      if (gl && gl.unions && !(gl.unions.local || []).concat(gl.unions.us || []).some(function (u) { return u.on; })) add('No union is ticked.', null, 'Globals');
+      if (empty.length) add(empty.length + (empty.length === 1 ? ' line was' : ' lines were') + ' started and not finished. ' + (empty.length === 1 ? 'It counts' : 'They count') + ' $0.', empty);
       if (hand.length) add(hand.length + (hand.length === 1 ? ' typed number differs' : ' typed numbers differ') + ' from Globals.', hand);
-      if (rest.length) add(rest.length + ' unused lines still hold the template\'s amount and no rate. They count $0.', rest);
       return o;
     }
     function checksHtml() {
