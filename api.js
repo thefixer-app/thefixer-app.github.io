@@ -4,10 +4,21 @@ var FxApi = (function () {
   var KEY = 'fx_token';
   var APP = String(window.FXV || '0');   // the version in index.html (the only place it is written)
   function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); localStorage.removeItem('fx_late'); home.clear(); } } catch (e) {} }
+  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); localStorage.removeItem('fx_late'); home.clear(); keepMovie(''); } } catch (e) {} }
+
+  // ---- which movie (Change 680). A key from the back end that opens nothing by itself. This tab's own movie first, then the last one used on this device. Wiped with the sign-in.
+  // Every call carries the movie it was made for, and `turn` counts each change of movie or person: an answer that belongs to an earlier turn is thrown away here, in one place,
+  // so nothing from one movie can show, or be kept, in another. Saves that were already sent still land in the movie they were made for.
+  var MKEY = 'fx_movie', turn = 0;
+  function keepMovie(k) { try { if (k) { localStorage.setItem(MKEY, k); sessionStorage.setItem(MKEY, k); } else { localStorage.removeItem(MKEY); sessionStorage.removeItem(MKEY); } } catch (e) {} movie = k; }
+  var movie = ''; try { movie = token() ? sessionStorage.getItem(MKEY) || localStorage.getItem(MKEY) || '' : ''; } catch (e) {}
+  function setMovie(k) {                                 // '' = not chosen
+    k = txt(k); if (k === movie) return; var first = !movie; keepMovie(k); if (first) return;      // learning the name of the movie that is already open changes nothing else
+    turn++; mem = {}; home.clear();
+  }
 
   // ---- A small copy of Home kept on this device so Home draws at once (Change 632). ONLY: show title, show dates, first name, step ticks.
-  // No contact details, no money, no company, bank or tax details, nothing from Globals. Tied to this sign-in (a hash of the session token), so another
+  // No contact details, no money, no company, bank or tax details, nothing from Globals. Belongs to one movie. Tied to this sign-in (a hash of the session token), so another
   // person or another sign-in never sees it. Wiped at sign-out, when a session is refused (setToken('')), when the person or the show changes, and in support view.
   var HKEY = 'fx_home';
   function hash(x) { var h = 5381, i; x = String(x); for (i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return String(h >>> 0); }
@@ -17,7 +28,7 @@ var FxApi = (function () {
       try {
         var t = token(); if (!t) return null;
         var o = JSON.parse(localStorage.getItem(HKEY) || 'null');
-        if (!o || o.v !== 1 || o.th !== hash(t) || !o.show) { if (o) home.clear(); return null; }
+        if (!o || o.v !== 1 || o.th !== hash(t) || (o.m || '') !== movie || !o.show) { if (o) home.clear(); return null; }
         return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [] };
       } catch (e) { return null; }
     },
@@ -25,10 +36,10 @@ var FxApi = (function () {
       try {
         var t = token(); if (!t || support || !r || !r.show || !r.user) return;
         var sh = r.show, first = txt(String(r.user.name || '').trim().split(/\s+/)[0]);
-        var o = { v: 1, th: hash(t), first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
+        var o = { v: 1, th: hash(t), m: movie, first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
           progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt) };
         var old = JSON.parse(localStorage.getItem(HKEY) || 'null');
-        if (old && (old.th !== o.th || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
+        if (old && (old.th !== o.th || (old.m || '') !== o.m || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
         localStorage.setItem(HKEY, JSON.stringify(o));
       } catch (e) {}
     },
@@ -66,34 +77,44 @@ var FxApi = (function () {
       return newSeen;
     }, function () { return ''; }).catch(function () { return ''; });
   }
-  function call(action, data) {
-    var body = Object.assign({ action: action, token: token(), ctx: context() }, data || {});
-    if (support) body.support = { show: support.show, as: support.as };
+  var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
+  var goneFn = null;
+  function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
+  function call(action, data, w) {
+    var tk = token(), my = turn; w = w || who();
+    var body = Object.assign({ action: action, token: tk, ctx: context() }, data || {});
+    if (w.movie) body.movie = w.movie;
+    if (w.support) body.support = { show: w.support.show, as: w.support.as };
     var t0 = Date.now(), quiet = action === 'reportProblem';
     return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail)
       .then(function (r) {
-        if (r && r.signedOut) setToken('');
+        if (r && r.signedOut && token() === tk) setToken('');            // not when somebody else signed in meanwhile
         if (!quiet && r && r.ok && token()) sendLate();
         if (r && r.v && Number(r.v) > Number(APP)) checkNew();
         var ms = Date.now() - t0;
-        if (!quiet && token()) {
-          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget)$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) });
-          else if (r && r._net && online()) report({ kind: 'network', message: DOWN, detail: 'action=' + action });
+        if (!quiet && token() && token() === tk) {
+          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget|supportWelcome)$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) }, w);
+          else if (r && r._net && online()) report({ kind: 'network', message: DOWN, detail: 'action=' + action }, w);
         }
+        if (my !== turn && !FREE.test(action)) {                       // the person is in another movie now
+          if (action === 'saveGlobals' && r && r.ok) call('budgetSync', {}, w);      // the budget of the old movie still has to follow its Globals
+          return new Promise(function () {});
+        }
+        if (r && r.noMovie && goneFn && !w.support) { goneFn(r.error); return new Promise(function () {}); }
         return r;
       });
   }
   var LATE = 'fx_late';                                 // names of what failed, never anything typed (Change 675)
-  function keepLate(p) { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); L.push({ kind: p.kind, message: p.message, detail: txt(p.detail) + ' (told later, ' + new Date().toISOString() + ')' }); localStorage.setItem(LATE, JSON.stringify(L.slice(-5))); } catch (e) {} }
-  function sendLate() { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); if (!L.length) return; localStorage.removeItem(LATE); L.forEach(function (p) { tell(p); }); } catch (e) {} }
-  function tell(p, ctx) { return call('reportProblem', ctx ? Object.assign({}, p, { ctx: ctx }) : p).then(function (r) { if (r && r._net && p.kind === 'send') keepLate(p); return r; }); }
-  function report(p) { try { return call('reportProblem', p); } catch (e) { return Promise.resolve({ ok: false }); } }
+  function keepLate(p, w) { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); L.push({ kind: p.kind, m: w.movie, message: p.message, detail: txt(p.detail) + ' (told later, ' + new Date().toISOString() + ')' }); localStorage.setItem(LATE, JSON.stringify(L.slice(-5))); } catch (e) {} }
+  function sendLate() { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); if (!L.length) return; localStorage.removeItem(LATE); L.forEach(function (p) { tell({ kind: p.kind, message: p.message, detail: p.detail }, null, { movie: p.m || '', support: null }); }); } catch (e) {} }
+  function tell(p, ctx, w) { w = w || who(); return call('reportProblem', ctx ? Object.assign({}, p, { ctx: ctx }) : p, w).then(function (r) { if (r && r._net && p.kind === 'send') keepLate(p, w); return r; }); }
+  function report(p, w) { try { return call('reportProblem', p, w); } catch (e) { return Promise.resolve({ ok: false }); } }
 
   // ---- memory-only copy of a screen's data (never localStorage, never the service worker). Dropped at sign-out and when the show changes. ----
   var mem = {};
-  function memKey(k) { return k + '|' + (support ? support.show + '|' + support.as : ''); }
+  function memKey(k) { return k + '|' + movie + '|' + (support ? support.show + '|' + support.as : ''); }
   var pre = {
     // Start loading quietly; whoever opens the screen later gets the answer at once.
     warm: function (k, fn) { var mk = memKey(k), m = mem[mk]; if (m && m.p) return m.p; m = mem[mk] = { p: null, v: null, at: 0 }; m.p = fn().then(function (r) { if (r && r.ok) { m.v = r; m.at = Date.now(); } else delete mem[mk]; return r; }, function () { delete mem[mk]; return { ok: false }; }); return m.p; },
@@ -110,15 +131,18 @@ var FxApi = (function () {
     checkNew: checkNew,
     mark: mark,
     setContext: function (fn) { ctxFn = fn; },
-    setSupport: function (s) { support = s ? { show: s.show, as: s.as } : null; mem = {}; },
+    setSupport: function (s) { if (!s && !support) return; support = s ? { show: s.show, as: s.as } : null; mem = {}; turn++; },
     getSupport: function () { return support; },
+    movie: function () { return movie; },
+    setMovie: setMovie,
+    onGone: function (fn) { goneFn = fn; },                // this person may not open the movie any more
     pre: pre,
     home: home,
     requestCode: function (email) { return call('requestCode', { email: email }); },
     verifyCode: function (email, code) {
       return call('verifyCode', { email: email, code: code }).then(function (r) { if (r.ok) { home.clear(); setToken(r.token); } return r; });
     },
-    me: function () { return call('me'); },
+    me: function (link) { return link ? call('me', { link: String(link).slice(0, 60) }, { movie: '', support: null }) : call('me'); },
     showRefresh: function () { return call('showRefresh'); },
     markStep: function (step) { return call('markStep', { step: step }); },
     globalsGet: function () { return call('globalsGet'); },
@@ -143,10 +167,11 @@ var FxApi = (function () {
     // from = {screen, step} when the person asks from Help about the screen they came from
     reportProblem: function (p, from) { if (from && from.screen) p = Object.assign({}, p, { ctx: Object.assign(context(), { screen: from.screen, step: from.step || '' }) }); return p.kind === 'send' ? tell(p) : call('reportProblem', p); },
     supportShows: function () { return call('supportShows'); },
+    supportWelcome: function (show, as) { return call('supportWelcome', { show: show, as: as }); },
     supportFix: function (on) { return call('supportFix', { on: !!on }); },
     problems: function () { return call('problems'); },
     problemStatus: function (id, status) { return call('problemStatus', { id: id, status: status }); },
     problemPic: function (id) { return call('problemPic', { id: id }); },
-    signOut: function () { pre.drop(); home.clear(); return call('signOut').then(function (r) { setToken(''); support = null; return r; }); }
+    signOut: function () { var p = call('signOut'); turn++; support = null; pre.drop(); setToken(''); return p; }      // out at once on this device; the call already carries the token
   };
 })();

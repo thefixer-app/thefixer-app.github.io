@@ -85,6 +85,7 @@
 
   // ---------- rendering ----------
   function render() {
+    if (S.view === 'movies' || S.view === 'noaccess') { closeScreens(); $app.innerHTML = S.view === 'movies' ? moviesHtml() : noAccessHtml(); bindMovies(); return; }
     if (S.view === 'loading') { $app.innerHTML = loadingHtml(); bindLoading(); return; }
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
     if (S.view === 'install') { closeScreens(); $app.innerHTML = FxInstall.html(); FxInstall.bind({ render: function () { if (S.view === 'install') render(); }, go: function () { history.replaceState(null, '', location.pathname + location.search); leaveInstall(); } }); return; }
@@ -165,6 +166,55 @@
     if (again) again.onclick = function () { S.view = 'signin'; S.err = ''; render(); };
   }
 
+  // ---------- which movie (Change 680): one person, several movies. With one movie none of this shows. ----------
+  function canSwitch() { return !S.support && (S.movies || []).length > 1; }
+  function moviesHtml() {
+    return '<div class="signin"><div class="incard mvcard"><div class="brand" style="padding:0">THE FIXER</div><div class="head">Which movie?</div>' + (S.note ? '<div class="msg" role="alert">' + esc(S.note) + '</div>' : '') +
+      '<div class="mvlist">' + S.movies.map(function (m, i) { return '<button type="button" class="bigbtn mvbtn" data-movie="' + i + '">' + esc((m.title || 'Untitled movie').toUpperCase()) + (S.data && m.key === FxApi.movie() ? '<span>Open now</span>' : '') + '</button>'; }).join('') + '</div>' +
+      (S.data ? '<button type="button" class="linkbtn" id="mvBack">Back</button>' : '<button type="button" class="linkbtn" id="mvOther">Use another email</button>') + '</div></div>';
+  }
+  function noAccessHtml() {                              // the same words for a wrong link and for a movie of somebody else; no title
+    return '<div class="signin"><div class="incard mvcard"><div class="brand" style="padding:0">THE FIXER</div><div class="head" role="alert">' + esc(S.err) + '</div><button type="button" class="bigbtn" id="mvOther">Use another email</button><button type="button" class="linkbtn" id="mvMine">Open my movies</button></div></div>';
+  }
+  function bindMovies() {
+    var on = function (id, fn) { var e = document.getElementById(id); if (e) e.onclick = fn; };
+    $app.querySelectorAll('[data-movie]').forEach(function (b) { b.onclick = function () { openMovie(S.movies[+b.getAttribute('data-movie')].key); }; });
+    on('mvBack', function () { S.view = 'app'; render(); });
+    on('mvOther', signOut);                              // a movie link that is still waiting is tried again with the other email
+    on('mvMine', function () { dropLink(); S.err = ''; load(); });
+  }
+  // Leaves the open screen first: unsaved changes are asked about, and only then something happens.
+  function leaveScreen(to, then) {
+    if (S.view === 'app' && S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard(to, then)) return;
+    if (S.view === 'app' && S.screen === 'Budget' && window.FxBudget && !FxBudget.guard(to, then)) return;
+    then();
+  }
+  function askMovie() { leaveScreen('movies', function () { S.view = 'movies'; S.menu = false; S.tour = null; S.note = ''; render(); window.scrollTo(0, 0); }); }
+  function forgetMovie() { closeScreens(); loadSeq++; clearTimers(); if (window.FxReport && FxReport.forget) FxReport.forget(); if (window.FxSupportUI) FxSupportUI.reset(); S.data = null; S.home = null; S.support = null; S.stale = false; S.refreshFail = ''; S.menu = false; S.tour = null; S.note = ''; }
+  function openMovie(key) {
+    if (S.data && key === FxApi.movie()) { S.view = 'app'; render(); return; }
+    if (S.data) { S.screen = 'home'; S.tab = 'start'; history.replaceState(null, '', location.pathname + location.search); }      // out of an open movie: Home of the other one. From the first question: the screen in the address
+    forgetMovie(); FxApi.setMovie(key); load();
+  }
+  FxApi.onGone && FxApi.onGone(function (why) { forgetMovie(); FxApi.setMovie(''); S.note = why || ''; load(); });
+
+  // A movie link: #movie=CODE. It waits through the sign-in (also when the phone reloads the page meanwhile) and is used once.
+  var LINK = 'fx_link', linkMem = '';
+  function atLink() { return location.hash.indexOf('#movie=') === 0; }
+  function takeLink() { if (!atLink()) return; linkMem = location.hash.slice(7, 67) || '-'; try { sessionStorage.setItem(LINK, linkMem); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
+  function link() { if (linkMem) return linkMem; try { return sessionStorage.getItem(LINK) || ''; } catch (e) { return ''; } }
+  function dropLink() { linkMem = ''; try { sessionStorage.removeItem(LINK); } catch (e) {} }
+  function openLink() {                                  // a link was opened in a tab where The Fixer is already running
+    var code = location.hash; history.replaceState(null, '', location.pathname + location.search + (S.data && S.screen !== 'home' ? '#' + encodeURIComponent(S.screen) : ''));      // the address stays right when the person decides to stay
+    leaveScreen('movies', function () {
+      history.replaceState(null, '', location.pathname + location.search + code); takeLink();
+      if (S.view === 'install' && window.FxInstall) FxInstall.leave();
+      clearInterval(fixTimer); if (S.support) FxApi.setSupport(null); forgetMovie(); S.screen = 'home'; S.tab = 'start';
+      if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); }
+    });
+  }
+  function signOut() { closeScreens(); FxApi.signOut(); clearInterval(fixTimer); forgetMovie(); S.movies = null; S.view = 'signin'; S.email = ''; S.err = ''; render(); }
+
   function navHtml() {
     var tk = S.tour == null ? -1 : S.tour;
     var btn = function (x) {
@@ -173,7 +223,8 @@
     };
     return '<nav class="menu' + (S.menu ? ' open' : '') + (tk === 1 ? ' orglow' : '') + '" id="menu">' +
       '<div class="brand">THE FIXER</div>' +
-      '<div class="showname' + (tk === 0 ? ' orglow' : '') + '">' + esc((S.data.show.title || '').toUpperCase()) + '</div>' +
+      (canSwitch() ? '<button type="button" class="showname mvname' + (tk === 0 ? ' orglow' : '') + '" id="mvSwitch">' + esc((S.data.show.title || 'Untitled movie').toUpperCase()) + '<span>Change movie ▾</span></button>'
+        : '<div class="showname' + (tk === 0 ? ' orglow' : '') + '">' + esc((S.data.show.title || '').toUpperCase()) + '</div>') +
       topList().map(btn).join('') + '<div class="divider"></div>' +
       GROUPS.map(function (g) { return '<div class="grp">' + g[0] + '</div>' + g[1].filter(allowed).map(btn).join(''); }).join('') +
       '</nav>';
@@ -260,9 +311,10 @@
   }
 
   // ---------- actions ----------
-  function go(x, fromHash) {
-    if (S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash); })) return;   // unsaved changes: ask first
-    if (S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash); })) return;
+  // sure = the person has already answered the question about unsaved work (asking again would never let them leave)
+  function go(x, fromHash, sure) {
+    if (!sure && S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash, true); })) return;   // unsaved changes: ask first
+    if (!sure && S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash, true); })) return;
     if (x === 'Help' && S.screen !== 'Help' && S.tour == null && window.FxReport) FxReport.came(ctxNow());        // Ask the Admin on Help tells which screen the person came from
     S.screen = x; S.menu = false;
     if (x === 'home' && S.data) {} else if (S.data && x !== 'Budget' && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {   // the Budget is ticked by its approval, not by opening it (Change 650)
@@ -289,12 +341,8 @@
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
-    on('out', function () {
-      var out = function () { closeScreens(); FxApi.signOut(); FxApi.setSupport(null); if (window.FxSupportUI) FxSupportUI.reset(); if (window.FxReport && FxReport.forget) FxReport.forget(); S.support = null; S.home = null; S.data = null; S.stale = false; loadSeq++; clearTimers(); S.view = 'signin'; S.email = ''; render(); };
-      if (S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('signout', out)) return;
-      if (S.screen === 'Budget' && window.FxBudget && !FxBudget.guard('signout', out)) return;
-      out();
-    });
+    on('out', function () { leaveScreen('signout', signOut); });
+    on('mvSwitch', askMovie);
   }
 
   // The Budget page (or the back end) knows the status better than the copy Home was drawn from.
@@ -306,14 +354,13 @@
   }
   function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); }
   function fromHash() {
-    var x = decodeURIComponent(location.hash.slice(1));
+    var x = ''; try { x = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
     return ONE[x] && allowed(x) && (x !== 'Support' || isStudio()) ? x : 'home';
   }
   // ---------- the Install page: #install, with or without signing in ----------
   function atInstall() { return location.hash === '#install' && !!window.FxInstall; }
-  function openInstall() {
-    if (S.view === 'app' && S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard('home', openInstall)) return;    // unsaved changes: ask first
-    if (S.view === 'app' && S.screen === 'Budget' && window.FxBudget && !FxBudget.guard('home', openInstall)) return;
+  function openInstall() { leaveScreen('home', showInstall); }    // unsaved changes: ask first
+  function showInstall() {
     S.view = 'install'; S.menu = false; S.tour = null; FxInstall.open(); render(); window.scrollTo(0, 0);
   }
   function leaveInstall() {
@@ -321,9 +368,10 @@
     if (S.data) { S.view = 'app'; S.screen = fromHash(); render(); warm(); } else start();
   }
   window.addEventListener('popstate', function () {
+    if (atLink()) { openLink(); return; }
     if (atInstall()) { if (S.view !== 'install') openInstall(); return; }
     if (S.view === 'install') { leaveInstall(); return; }
-    if (S.data) go(fromHash(), true);
+    if (S.data && S.view === 'app') go(fromHash(), true);
   });
 
   // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
@@ -390,15 +438,19 @@
     timers.push(setTimeout(function () { S.slow = 2; if (S.view === 'loading' || S.stale) render(); }, 25000));
   }
   function load() {
-    var my = ++loadSeq, c = S.support ? null : FxApi.home.get();
+    var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code ? null : FxApi.home.get();
     S.refreshFail = '';
     if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
       S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, realRole: '' };
       S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
     } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
-    FxApi.me().then(function (r) {
+    FxApi.me(code).then(function (r) {
       if (my !== loadSeq) return;              // a newer Try again took over
       clearTimers(); S.slow = 0;
+      if (r.ok && r.choose) {                  // several movies and none chosen yet
+        S.stale = false; S.data = null; S.movies = r.movies || []; if (S.view === 'install') return; S.view = 'movies'; render(); return;
+      }
+      if (!r.ok && r.noAccess) { S.data = null; S.stale = false; S.err = r.error; if (S.view === 'install') return; S.view = 'noaccess'; render(); return; }
       if (!r.ok) {
         if (S.stale && !r.signedOut) { S.refreshFail = r.error || 'Could not update.'; render(); return; }
         S.stale = false; S.data = null; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop();
@@ -406,6 +458,7 @@
         S.view = r.signedOut ? 'signin' : 'loadfail'; render(); return;
       }
       var was = S.stale; S.stale = false; S.refreshFail = '';
+      if (!S.support) { if (code) dropLink(); if (FxApi.setMovie) FxApi.setMovie(r.movie || ''); S.movies = r.movies || []; S.note = ''; }
       S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
       if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
       if (!S.support) FxApi.home.put(r);
@@ -450,7 +503,7 @@
     });
   }
   // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
-  function start() { if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
+  function start() { takeLink(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
   if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, leave: function (to) { go(to); } };

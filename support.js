@@ -60,7 +60,7 @@ var FxReport = (function () {
 var FxSupportUI = (function () {
   'use strict';
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var T = { tab: 'shows', shows: null, problems: null, filter: 'New', pic: null, picId: '', err: '', loading: false };
+  var T = { tab: 'shows', shows: null, problems: null, filter: 'New', pic: null, picId: '', err: '', loading: false, mail: null };
   function ago(iso) { var m = Math.round((Date.now() - Date.parse(iso)) / 60000); if (isNaN(m)) return ''; return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
   function html() {
     var h = '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Support</span></div><div class="hdr"><h1>Support</h1></div>' +
@@ -72,7 +72,7 @@ var FxSupportUI = (function () {
       if (!T.shows) return h;
       return h + '<div class="supgrid">' + T.shows.map(function (s, i) {
         return '<div class="box"><span class="h">' + esc((s.title || 'Untitled show').toUpperCase()) + '</span>' + s.people.map(function (p, j) {
-          return '<div class="suprow"><span>' + esc(p.name || p.email) + ' <span class="dim">· ' + esc(p.role) + '</span></span><button class="obtn" data-sup="see:' + i + ':' + j + '">See it as ' + esc((p.name || p.email).split(' ')[0]) + '</button></div>'; }).join('') + '</div>'; }).join('') + '</div>';
+          return '<div class="suprow"><span>' + esc(p.name || p.email) + ' <span class="dim">· ' + esc(p.role) + '</span></span><button class="obtn" data-sup="see:' + i + ':' + j + '">See it as ' + esc((p.name || p.email).split(' ')[0]) + '</button><button class="obtn" data-sup="mail:' + i + ':' + j + '">Welcome email</button></div>'; }).join('') + '</div>'; }).join('') + '</div>' + mailHtml();
     }
     if (!T.problems) return h;
     var list = T.problems.filter(function (p) { return T.filter === 'All' || p.status === T.filter; });
@@ -87,6 +87,26 @@ var FxSupportUI = (function () {
         '<button class="obtn" data-sup="mark:' + esc(p.id) + ':' + (p.status === 'Fixed' ? 'New' : 'Fixed') + '">' + (p.status === 'Fixed' ? 'Mark New' : 'Mark Fixed') + '</button></div>' +
         (T.picId === p.id && T.pic ? '<div class="piclay">' + FxReport.svg(T.pic) + '</div>' : '') + '</div>'; }).join('');
   }
+  // The welcome email of one person for one movie (Change 680). Shown and copied here; nothing is sent.
+  function mailHtml() {
+    var m = T.mail; if (!m) return '';
+    return '<div class="gmodal"><div class="gdlg mvmail" role="dialog" aria-label="Welcome email"><strong>Welcome email for ' + esc(m.name) + '</strong>' +
+      (m.err ? '<div class="gerr" role="alert">' + esc(m.err) + '</div>' : !m.html ? '<div class="loadbox" role="status"><div class="spin"></div><div>Making the email…</div></div>'
+        : '<p>The Fixer does not send it. Copy it into a new message in your own mail.</p><p>Subject: <b>' + esc(m.subject) + '</b></p><iframe sandbox="" title="The email" srcdoc="' + esc('<!doctype html><meta charset="utf-8"><body style="margin:0;padding:12px;background:#dbe6f0">' + m.html) + '"></iframe>') +
+      '<div class="gdbtn">' + (m.html ? '<button type="button" class="gsave" data-sup="copy:subject">Copy subject</button><button type="button" class="gsave" data-sup="copy:html">Copy email</button>' : '') + '<button type="button" class="gback" data-sup="mailclose">Close</button></div><div class="gok" id="mailOut" role="status">' + esc(m.said || '') + '</div></div></div>';
+  }
+  function copy(m, what) {                               // the email with its look, and as plain text for programs that take only that
+    var text = what === 'html' ? m.text : m.subject, html = what === 'html' ? m.html : '';
+    var old = function () {
+      var ok = false, fn = function (e) { e.clipboardData.setData('text/plain', text); if (html) e.clipboardData.setData('text/html', html); e.preventDefault(); ok = true; }, t = document.createElement('textarea');
+      t.value = 'x'; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(t); t.select(); document.addEventListener('copy', fn); try { document.execCommand('copy'); } catch (e) {} document.removeEventListener('copy', fn); t.remove(); return ok;
+    };
+    try {
+      if (html && window.ClipboardItem) return navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).then(function () { return true; }, old);
+      if (!html) return navigator.clipboard.writeText(text).then(function () { return true; }, old);
+    } catch (e) {}
+    return Promise.resolve(old());
+  }
   // app = { render(), enter(show, email, screen, step), toast }
   function bind(root, app) {
     if (T.tab === 'shows' && !T.shows && !T.loading) { T.loading = true; FxApi.supportShows().then(function (r) { T.loading = false; if (r.ok) { T.shows = r.shows; T.err = ''; } else T.err = r.error; app.render(); }); }
@@ -97,12 +117,18 @@ var FxSupportUI = (function () {
         if (k === 'tab') { T.tab = a[1]; T.err = ''; app.render(); }
         else if (k === 'filter') { T.filter = a[1]; app.render(); }
         else if (k === 'see') { var s = T.shows[+a[1]]; app.enter(s.show, s.people[+a[2]].email, 'home', ''); }
+        else if (k === 'mail') {
+          var sh = T.shows[+a[1]], pe = sh.people[+a[2]], mine = T.mail = { name: pe.name || pe.email }; app.render();
+          FxApi.supportWelcome(sh.show, pe.email).then(function (r) { if (T.mail !== mine) return; if (r && r.ok) { mine.subject = r.subject; mine.html = r.html; mine.text = r.text; } else mine.err = (r && r.error) || 'The email could not be made. Try again.'; app.render(); });
+        }
+        else if (k === 'mailclose') { T.mail = null; app.render(); }
+        else if (k === 'copy') { var m = T.mail; copy(m, a[1]).then(function (ok) { m.said = ok ? (a[1] === 'html' ? 'Email copied. Paste it into a new message.' : 'Subject copied.') : 'It could not be copied. Try another browser.'; var o = document.getElementById('mailOut'); if (o && T.mail === m) o.textContent = m.said; }); }
         else if (k === 'open') { var p = T.problems.filter(function (x) { return x.id === a[1]; })[0]; if (p) app.enter(p.showId, p.person, p.screen, p.step); }
         else if (k === 'pic') { if (T.picId === a[1]) { T.picId = ''; app.render(); } else FxApi.problemPic(a[1]).then(function (r) { T.picId = a[1]; T.pic = r.layout; app.render(); }); }
         else if (k === 'mark') FxApi.problemStatus(a[1], a[2]).then(function (r) { if (r.ok) { T.problems.forEach(function (x) { if (x.id === a[1]) x.status = a[2]; }); } else T.err = r.error; app.render(); });
       };
     });
   }
-  function reset() { T.shows = null; T.problems = null; T.err = ''; T.loading = false; T.picId = ''; }
+  function reset() { T.shows = null; T.problems = null; T.err = ''; T.loading = false; T.picId = ''; T.mail = null; }
   return { html: html, bind: bind, reset: reset };
 })();
