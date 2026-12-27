@@ -20,7 +20,7 @@ var FxApi = (function () {
   // ---- A small copy of Home kept on this device so Home draws at once (Change 632). ONLY: show title, show dates, first name, step ticks.
   // No contact details, no money, no company, bank or tax details, nothing from Globals. Belongs to one movie. Tied to this sign-in (a hash of the session token), so another
   // person or another sign-in never sees it. Wiped at sign-out, when a session is refused (setToken('')), when the person or the show changes, and in support view.
-  var HKEY = 'fx_home';
+  var HKEY = 'fx_home';        // v 2 (Change 686): a copy from before holds ticks that only meant "opened", so it is thrown away once
   function hash(x) { var h = 5381, i; x = String(x); for (i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return String(h >>> 0); }
   function txt(x) { return typeof x === 'string' ? x.slice(0, 120) : ''; }
   var home = {
@@ -28,16 +28,16 @@ var FxApi = (function () {
       try {
         var t = token(); if (!t) return null;
         var o = JSON.parse(localStorage.getItem(HKEY) || 'null');
-        if (!o || o.v !== 1 || o.th !== hash(t) || (o.m || '') !== movie || !o.show) { if (o) home.clear(); return null; }
-        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [] };
+        if (!o || o.v !== 2 || o.th !== hash(t) || (o.m || '') !== movie || !o.show) { if (o) home.clear(); return null; }
+        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [], soon: Array.isArray(o.soon) ? o.soon.map(txt) : [] };
       } catch (e) { return null; }
     },
     put: function (r) {
       try {
         var t = token(); if (!t || support || !r || !r.show || !r.user) return;
         var sh = r.show, first = txt(String(r.user.name || '').trim().split(/\s+/)[0]);
-        var o = { v: 1, th: hash(t), m: movie, first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
-          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt) };
+        var o = { v: 2, th: hash(t), m: movie, first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
+          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt), soon: (r.soon || []).map(txt) };
         var old = JSON.parse(localStorage.getItem(HKEY) || 'null');
         if (old && (old.th !== o.th || (old.m || '') !== o.m || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
         localStorage.setItem(HKEY, JSON.stringify(o));
@@ -78,7 +78,7 @@ var FxApi = (function () {
     }, function () { return ''; }).catch(function () { return ''; });
   }
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
-  var goneFn = null;
+  var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
   function call(action, data, w) {
     var tk = token(), my = turn; w = w || who();
@@ -103,6 +103,7 @@ var FxApi = (function () {
           return new Promise(function () {});
         }
         if (r && r.noMovie && goneFn && !w.support) { goneFn(r.error); return new Promise(function () {}); }
+        var g = r && r.ok && action !== 'me' ? r.globals || r : null; if (g && g.tick && tickFn) tickFn(g.tick);
         return r;
       });
   }
@@ -144,7 +145,7 @@ var FxApi = (function () {
     },
     me: function (link) { return link ? call('me', { link: String(link).slice(0, 60) }, { movie: '', support: null }) : call('me'); },
     showRefresh: function () { return call('showRefresh'); },
-    markStep: function (step) { return call('markStep', { step: step }); },
+    onTick: function (fn) { tickFn = fn; },
     globalsGet: function () { return call('globalsGet'); },
     saveGlobals: function (changes, base, newLlc) { return call('saveGlobals', { changes: changes, base: base, newLlc: !!newLlc }); },
     budgetGet: function () { return call('budgetGet'); },

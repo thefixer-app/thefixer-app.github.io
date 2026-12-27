@@ -390,3 +390,5 @@ main .phonebox{flex-direction:row;flex-wrap:wrap;align-items:center;justify-cont
 .today{gap:20px}.tdgrp{display:flex;flex-direction:column;gap:10px}.tdgrp h2{margin:0;font-size:13px;letter-spacing:.18em;font-weight:800;opacity:.8}
 .tdcard .t{min-width:0;overflow-wrap:anywhere}.tdcard .d{font-size:15px}.tdshow{font-size:13px;font-weight:800;letter-spacing:.08em;opacity:.8}.tdnote{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .td-you .tdcard{border-color:var(--acc)}.td-you h2{color:var(--acc);opacity:1}.td-done h2{color:var(--ok);opacity:1}.tdback{align-self:flex-start}
+/* Start here: a page that is not built yet (Change 686) */
+.stsoon{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.75;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle;white-space:nowrap}

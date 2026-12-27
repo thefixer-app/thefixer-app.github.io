@@ -274,20 +274,20 @@
   }
 
   function startHtml() {
-    var d = S.data, steps = d.steps.filter(allowed), done = (d.progress || []).filter(allowed);
+    var d = S.data, steps = d.steps.filter(allowed), soon = d.soon || [], built = function (x) { return soon.indexOf(x) < 0; }, done = (d.progress || []).filter(allowed);
     var bw = d.budget && window.FxApprove ? FxApprove.words(d.budget) : '';
     var bs = !S.stale && d.budget ? d.budget.state : '';      // while the saved copy shows, the status is not known
-    var next = steps.findIndex(function (x) { return done.indexOf(x) < 0 && !(x === 'Budget' && bs === 'waiting'); }); if (S.stale && steps[next] === 'Budget') next = -1;
+    var next = steps.findIndex(function (x) { return built(x) && done.indexOf(x) < 0 && !(x === 'Budget' && bs === 'waiting'); }); if (S.stale && steps[next] === 'Budget') next = -1;
     var none = done.length === 0, left = steps.filter(function (x) { return done.indexOf(x) < 0; }).length;
     return '<div class="col">' + waitingHtml() + '<div class="hero"><div class="t"><span class="kick">START HERE</span>' +
       '<span class="head">' + (none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
       '<span class="sub">' + (none ? 'Do these in order. Each one fills in the next.' : 'Open any step again, or take the tour.') + '</span></div>' +
       '<button class="bigbtn" id="tour">▶ Take the 2-minute tour</button></div>' +
-      '<span class="left">' + (left ? left + ' of ' + steps.length + ' to go' : '✓ All set up. Your to-dos are on Today. Come back here any time.') + '</span>' +
+      '<span class="left">' + (left && !steps.some(function (x) { return built(x) && done.indexOf(x) < 0; }) ? 'Everything that works so far is done. More is coming.' : left ? left + ' of ' + steps.length + ' to go' : '✓ All set up. Your to-dos are on Today. Come back here any time.') + '</span>' +
       steps.map(function (x, n) {
         var isDone = done.indexOf(x) >= 0, isNext = n === next;
         return '<div class="step"><span class="mark' + (isDone ? ' done' : isNext ? ' next' : '') + '">' + (isDone ? '✓' : n + 1) + '</span>' +
-          '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + '</span><span class="d">' + esc(ONE[x][1]) + '</span>' + (x === 'Budget' && bw ? '<span class="bst' + (d.budget.state === 'approved' ? ' yes' : d.budget.state === 'sentback' ? ' back' : '') + '">' + esc(bw) + '</span>' : '') + '</div>' +
+          '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + (built(x) ? '' : ' <span class="stsoon">Coming next</span>') + '</span><span class="d">' + esc(ONE[x][1]) + '</span>' + (x === 'Budget' && bw ? '<span class="bst' + (d.budget.state === 'approved' ? ' yes' : d.budget.state === 'sentback' ? ' back' : '') + '">' + esc(bw) + '</span>' : '') + '</div>' +
           '<button class="obtn" data-go="' + esc(x) + '">' + (x === 'Budget' && (bs === 'waiting' || bs === 'approved') ? 'See it' : x === 'Budget' && bs === 'sentback' ? 'Fix it' : isDone ? 'Open again' : isNext ? 'Start here →' : 'Open') + '</button></div>';
       }).join('') + '</div>';
   }
@@ -346,9 +346,6 @@
     if (!sure && S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash, true); })) return;
     if (x === 'Help' && S.screen !== 'Help' && S.tour == null && window.FxReport) FxReport.came(ctxNow());        // Ask the Admin on Help tells which screen the person came from
     S.screen = x; S.menu = false; closeProfile();
-    if (x === 'home' && S.data) {} else if (S.data && x !== 'Budget' && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {   // the Budget is ticked by its approval, not by opening it (Change 650)
-      if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); if (!S.stale) FxApi.home.put(S.data); }
-    }
     var h = x === 'home' ? '' : '#' + encodeURIComponent(x);
     if (!fromHash && location.hash !== h) history.pushState(null, '', h || location.pathname);
     render(); window.scrollTo(0, 0);
@@ -465,11 +462,28 @@
     };
     go1();
   }
+  function dataOf(r, role) { return { user: r.user, show: r.show, progress: (r.progress || []).slice(), steps: r.steps, soon: r.soon || [], tick: Object.assign({}, r.tick), realRole: role, budget: r.budget }; }
+  // Ticks (Change 686). The back end decides; { step: { done, at } } comes with every answer that read or saved that page. The one that was read last counts. true = a tick changed.
+  function ticked(d, t) {
+    var ch = false; d.tick = d.tick || {};
+    Object.keys(t || {}).forEach(function (k) {
+      if (d.tick[k] && d.tick[k].at > t[k].at) return; d.tick[k] = t[k]; var on = d.progress.indexOf(k) >= 0; if (on === !!t[k].done) return;
+      ch = true; d.progress = d.progress.filter(function (x) { return x !== k; }).concat(t[k].done ? [k] : []);
+    });
+    return ch;
+  }
+  if (FxApi.onTick) FxApi.onTick(function (t) {
+    if (!S.data) return; if (S.support && S.home && S.support.movie && S.support.movie === FxApi.movie()) ticked(S.home, t);
+    if (!ticked(S.data, t)) return;
+    if (!S.support && !S.stale) FxApi.home.put(S.data);
+    if (S.view === 'app' && S.screen === 'home') redraw();
+  });
   // what `me` answered becomes what the shell shows (the first load and Refresh)
   function took(r) {
     if (r.me) S.me = r.me; else if (!S.support) S.me = r.user;
     if (!S.support) S.movies = r.movies || [];
-    S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
+    var old = S.data && S.data.tick;
+    S.data = dataOf(r, S.support ? 'Studio' : r.user.role); S.data.waiting = r.waiting; ticked(S.data, old);      // what this page already heard about a step may be newer than what `me` found stored
     if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
   }
   // Draw again and stay in the same place. Globals and Budget draw themselves; only what is around them is changed, so nobody who types loses the box.
@@ -562,7 +576,7 @@
       if (!S.support) S.home = keep;
       if (r.me) S.me = r.me;
       S.support = { show: show, as: email, name: r.user.name, movie: r.support ? r.support.movie : '', fixUntil: r.support ? r.support.fixUntil : 0 };
-      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio', budget: r.budget };
+      S.data = dataOf(r, 'Studio');
       S.view = 'app'; S.tab = 'start'; S.screen = ONE[screen] && screen !== 'Support' ? screen : 'home';
       if (window.FxGlobals && S.screen === 'Globals' && step) FxGlobals.wantStep(step);
       render(); warm(); clearInterval(fixTimer); fixTimer = setInterval(tickFix, 20000);
@@ -602,7 +616,7 @@
     var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code || (place && place.s) ? null : FxApi.home.get();
     S.refreshFail = '';
     if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
-      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, realRole: '' };
+      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, soon: c.soon || [], realRole: '' };
       S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
     } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
     FxApi.me(code).then(function (r) {
@@ -622,7 +636,7 @@
       var was = S.stale; S.stale = false; S.refreshFail = '';
       if (!S.support) { if (code) dropLink(); if (FxApi.setMovie) FxApi.setMovie(r.movie || ''); S.note = ''; }
       took(r);
-      if (!S.support) FxApi.home.put(r);
+      if (!S.support) FxApi.home.put(S.data);
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
       if (S.view === 'install') return;         // the show is ready for when the person leaves the Install page
       if (place && place.s && !S.support) { if (isStudio()) { enterSupport(place.s.show, place.s.as, place.screen); return; } dropPlace(); }      // a new version was loaded in Support view: back to the same person
@@ -631,7 +645,7 @@
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
       if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
         if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;
-        S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget); FxApi.home.put(Object.assign({}, r, { show: x.show }));
+        S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget); FxApi.home.put(S.data);
         if (S.view === 'app' && S.screen === 'home') render();
       });
     });

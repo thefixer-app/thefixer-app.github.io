@@ -63,9 +63,9 @@
       if (R.mode) add('The show file shows only part of the lines (Scope view). The total is not complete.');
       if (Math.abs(+H.total() || 0) < 0.005) add('The budget total is $0.');
       if (String(d.cont.s) === '') add('Contingency is not set.');
-      if (!d.g.loc) add('The location is not set.', null, 'Globals');
-      var q = window.FxApi.pre.get('globals'), gl = q && q.v; if (gl && gl.company && !gl.company.llcName) add('Your company is not filled in.', null, 'Globals');
-      if (gl && gl.unions && !(gl.unions.local || []).concat(gl.unions.us || []).some(function (u) { return u.on; })) add('No union is ticked.', null, 'Globals');
+      // what Globals still needs: the back end's one rule (fxGlobalsNeed_ in Steps.js), the same that ticks the step on Start here (Change 686)
+      var q = window.FxApi.pre.get('globals'), gl = q && q.v; if (!gl || !gl.need) add('The location, the company and the unions are not checked yet.', null, 'Globals');
+      else gl.need.forEach(function (k) { add({ location: 'The location is not set.', company: 'Your company is not filled in.', union: 'No union is ticked.' }[k] || 'Something is missing in Globals.', null, 'Globals'); });
       if (empty.length) add(empty.length + (empty.length === 1 ? ' line was' : ' lines were') + ' started and not finished. ' + (empty.length === 1 ? 'It counts' : 'They count') + ' $0.', empty);
       if (hand.length) add(hand.length + (hand.length === 1 ? ' typed number differs' : ' typed numbers differ') + ' from Globals.', hand);
       return o;
