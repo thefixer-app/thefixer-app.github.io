@@ -126,7 +126,7 @@ nav.orglow,div.orglow{position:relative;z-index:850;box-shadow:0 0 0 3px #4fe3ff
   .phbar .w strong{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   nav.menu{position:fixed;top:calc(58px + env(safe-area-inset-top));left:0;right:0;bottom:0;z-index:60;max-width:none;overflow-y:auto;padding:16px 16px 40px;display:none}
   nav.menu.open{display:flex}
-  main{flex:1 1 auto;padding:16px 14px 28px;gap:18px;overflow-x:hidden}
+  main{flex:1 1 auto;padding:16px 14px 28px;gap:18px;overflow-x:hidden;overflow-x:clip}
   main *{max-width:100%}
   .fxword{font-size:30px}
   .head{font-size:24px}
@@ -252,7 +252,7 @@ main{padding-bottom:72px}
 .btri{flex:0 0 18px;font-style:normal;opacity:.8}
 .bsec{background:#22405a;font-size:16px}.bsec .bname{grid-column:1 / 3;color:#4fe3ff}.bcat .bname{color:#ffc857}.bcat{background:rgba(255,255,255,.04)}
 .binc{color:#3ddc84}
-.bline{padding-top:3px;padding-bottom:3px}.bline.bov{opacity:.75}
+.bline{padding-top:3px;padding-bottom:3px}.bline.bov{color:#cfd8e3}
 .bcell{display:flex;gap:4px;align-items:center;min-width:0}
 .bin{width:100%;min-width:0;box-sizing:border-box;background:#22314a;color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:7px;padding:5px 7px;font:inherit}.bin.sm{max-width:74px}.bin.bbad{border-color:#ff6b6b;background:#4a2632}
 .bin:focus,.bname:focus-visible,.bglob:focus-visible,.bpill:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -275,9 +275,9 @@ main{padding-bottom:72px}
 .lockbar .wrongbtn{margin-left:6px}#fxunlock ul{margin:4px 0 12px;padding-left:20px}#fxunlock li{margin:3px 0}
 /* contingency row (Change 637) */
 .bcontin{display:flex;gap:8px;align-items:center;justify-content:flex-end}.bcontin .bin{max-width:120px;text-align:right}.bseg{display:inline-flex;border:1px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden}.bseg button{border:0;background:transparent;color:inherit;font:inherit;padding:5px 12px;cursor:pointer}.bseg button[aria-pressed=true]{background:#4fe3ff;color:#0d1b2a;font-weight:700}
-/* phone: read only, nothing wider than the screen; a line shows its numbers underneath */
-@media (max-width:700px){
-.bgrid{min-width:0}.bhead,.bfrh,.brow .bgap:not(.bcontin),.brow .btier,.brow .bloc,.brow .bg4,.brow .bdash,.brow>span:empty{display:none}
+/* phone: nothing wider than the screen; a line shows its numbers underneath and opens in the panel (Change 675). Same words as PHONE in budget.js */
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
+.bgrid{min-width:0}.bhead,.bfrh,.brow .bgap:not(.bcontin),.brow .btier:not(.bts),.brow .bloc,.brow .bg4,.brow .bdash,.brow>span:empty{display:none}
 .brow{grid-template-columns:54px minmax(0,1fr) auto;gap:3px 8px;padding:6px 10px}
 .brow .bt{grid-column:3}.bsec .bname,.brec .bname{grid-column:1 / 3}.bctot .bname{grid-column:1 / 3}
 .brow .binc{grid-column:3;font-size:12px}.bpill{grid-column:2 / 4;font-size:12px;padding:3px 9px}
@@ -286,9 +286,30 @@ main{padding-bottom:72px}
 .bline .bdesc,.bfrl .bdesc{grid-column:2 / 7}.btag{white-space:normal;margin-left:4px}.bline .bn,.bfrl .bn{grid-column:7;grid-row:1}.bline .bn~.bn{grid-row:2}.bline>span:nth-child(3){grid-row:2;grid-column:2}.bline>span:nth-child(4){grid-row:2;grid-column:3}.bline>span:nth-child(5){grid-row:2;grid-column:4}.bline>span:nth-child(6){grid-row:2;grid-column:5}.bline>span:nth-child(6)::before{content:'× '}.bline>span:nth-child(7){grid-row:2;grid-column:6}
 .bfrl>.bn[data-n^=G]{display:none}.bfrl>span:nth-child(4){grid-row:2;grid-column:2;font-size:12px}
 .bglob.ro{padding:1px 5px}.bname{overflow-wrap:anywhere}}
-@media (max-width:700px){.bsheet,.bsheet *{max-width:none}.bsheet{max-width:100%;max-height:70vh}.bgrid{font-size:13px}}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){.bsheet,.bsheet *{max-width:none}.bsheet{max-width:100%;max-height:70vh}.bgrid{font-size:13px}}
 .bwrap .gbox .gl{display:block}
 @media (min-width:701px){main:has(.bwrap){padding-left:12px;padding-right:12px;gap:18px}}
+/* Change 675: the lines inside an opened group are lighter than the group, and the block has a clear end */
+.bopen{border-bottom:3px solid #7fa3c7;box-shadow:inset 4px 0 0 #7fa3c7;margin-bottom:8px}
+.bline,.bfrl,.bfrh,.bopen .badd{background:#43597a}.bline,.bfrl{border-bottom-color:rgba(255,255,255,.13)}.bline .bcode,.bfrl .bcode,.bline .bloc,.bfrl .bloc{opacity:.9}
+.bct{font-weight:700;color:#fff;font-variant-numeric:tabular-nums}.bcontin .bct{margin-left:4px}.bseg button[aria-pressed=true]::before{content:'✓ '}
+.bpen{border:0;background:transparent;color:#4fe3ff;font:inherit;font-size:16px;line-height:1;padding:2px 5px;cursor:pointer}.btap{cursor:pointer}.btap:active{background:#54709a}
+.edwrap{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);z-index:90;background:rgba(5,12,22,.72);display:flex;flex-direction:column;justify-content:flex-end}
+.edpan{background:#22314a;border-radius:18px 18px 0 0;display:flex;flex-direction:column;max-height:100%;min-height:0;outline:0}.edpan.up{animation:edup .2s ease-out}@keyframes edup{from{transform:translateY(60%)}to{transform:none}}@media (prefers-reduced-motion:reduce){.edpan.up{animation:none}}
+.edtop{flex:none;display:flex;gap:10px;align-items:center;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}.edtop button{min-height:44px;padding:8px 18px;font-size:16px;flex:none}
+.edsum{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;text-align:center}.edsum span{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edsum strong{font-size:19px;font-variant-numeric:tabular-nums}
+.edbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px;scroll-padding:12px}.edbody>*{flex:none}#edErr:empty{display:none}.edsub{opacity:.8}
+.edf{display:flex;flex-direction:column;gap:8px}.edl{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.edpan .bin{font-size:18px;min-height:48px;padding:10px 14px;border-radius:10px;max-width:none}.edpan .bglob{font-size:16px;min-height:48px;padding:10px 14px;border-radius:10px;text-align:left;white-space:normal;display:flex;justify-content:space-between;gap:10px;align-items:center}.edpan .bglob em{text-decoration:underline;font-weight:700}
+.edcont{display:flex;gap:10px}.edcont .bin{flex:1 1 0}.edcont .bseg{flex:none;max-width:none}.bseg button{white-space:nowrap}.edcont .bseg button{min-width:62px;font-size:18px;font-weight:700}.edpan .bct{font-size:20px}.edrm{align-self:flex-start;min-height:44px}
+.edpan .bticks{flex-direction:column;align-items:stretch;background:transparent;padding:0;gap:4px}.edpan .btick{min-height:46px;font-size:17px;gap:12px}.edpan .btick input{width:24px;height:24px}
+html.edlock,html.edlock body{overflow:hidden}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){.bwrap .gmodal,#fxunlock .gmodal{top:var(--vt,0px);bottom:auto;height:var(--vh,100vh);box-sizing:border-box;padding:12px}.gmodal .gdlg{max-height:100%;overflow-y:auto;box-sizing:border-box}.bwrap .gdlg input{font-size:16px}
+.bsub .bt{grid-row:1}.bgrid .btier.bts{grid-column:1 / 4;justify-content:stretch}.btier.bts select{max-width:none;width:100%;font-size:16px;min-height:42px}.bgrid .bpill{min-height:32px}.bline{min-height:44px}.bline .bcode{display:flex;flex-direction:column;align-items:flex-start}.bseg button{min-height:44px}.bbar .gsave{min-height:42px;font-size:15px}.badd .gback{min-height:42px}}
+@media (max-width:700px){.bbar{top:calc(58px + env(safe-area-inset-top))}.insup .bbar{top:calc(110px + env(safe-area-inset-top))}}
+/* sending (Change 675) */
+.apsent{display:flex;flex-direction:column;gap:4px;border-radius:16px;padding:20px 22px;background:#3ddc84;color:#0b2416;font-weight:600}.apsent strong{font-size:26px;line-height:1.15}
+.apnot strong{font-size:20px}.aptopsend{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border:2px solid #ffc857}.aptopsend .gsave{padding:12px 22px;font-size:16px}.apct{opacity:.85;font-size:14px}
 /* ---- budget approval (Change 650) ---- */
 .apline{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;border-radius:12px;padding:8px 14px;background:rgba(255,255,255,.06);font-weight:700;overflow-wrap:anywhere}
 .apline>span:first-child{flex:1 1 240px}.ap-waiting{background:rgba(79,227,255,.13)}.ap-sentback{background:rgba(255,200,87,.15);color:#ffc857}

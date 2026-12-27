@@ -22,10 +22,10 @@
 
     // ---- the line on top: the status and the one next thing to do ----
     function strip() {
-      var B = H.B(), a = appr(), w = esc(words(a)), msg = B.apMsg ? '<div class="gok" role="status">' + esc(B.apMsg) + '</div>' : '', busy = B.apBusy, err = B.apErr ? '<div class="gerr" role="alert">' + esc(B.apErr) + '</div>' : '';
+      var B = H.B(), a = appr(), w = esc(words(a)), msg = B.apSent && a.state === 'waiting' ? '<div class="apsent" role="status"><strong>✓ Sent to the Studio</strong><span>' + esc(when(B.apSent, true)) + '. The Studio will look at it. You can take it back until it is approved.</span></div>' : B.apMsg ? '<div class="' + (B.apWarn ? 'gnote2' : 'gok') + '" role="status">' + esc(B.apMsg) + '</div>' : '', busy = B.apBusy, err = B.apErr ? '<div class="gerr" role="alert">' + esc(B.apErr) + '</div>' : '';
       if (B.tab === 'review') return '';
       if (B.d.locked) return msg + window.FxUnlock.bar(B.d, 'budget', words(a));
-      var next = busy ? '<span class="gstat run" role="status">' + esc(busy) + '</span>' : a.state === 'waiting' ? (a.decide ? btn('review', 'Review it', 1) : a.send ? btn('take', 'Take it back') : '') : a.send ? btn('review', 'Send for approval', 1) : '';
+      var next = busy ? '<span class="gstat run" role="status">' + esc(busy) + '</span>' : a.state === 'waiting' ? (a.decide ? btn('review', 'Review it', 1) : a.send ? btn('take', 'Take it back') : '') : a.send ? btn('review', 'Review and send', 1) : '';
       return msg + err + '<div class="apline ap-' + a.state + '"><span>' + (a.state === 'waiting' ? '⏳ ' : a.state === 'sentback' ? '↩ ' : '') + w + '</span>' + next + '</div>';
     }
 
@@ -88,29 +88,29 @@
       var B = H.B(), a = appr(), v = rv(), g = B.d.g, q = window.FxApi.pre.get('globals'), gl = q && q.v, un = [], ready = v.d && !v.busy, n = function (id) { return '<span data-n="' + id + '">' + esc(H.num(id)) + '</span>'; };
       if (gl) (gl.unions.local || []).concat(gl.unions.us || []).forEach(function (u) { if (u.on) un.push(u.name); });
       var ver = (a.last ? a.last.version : 0) + 1, deciding = a.state === 'waiting' && a.decide, sending = !deciding && a.send && (a.state === 'draft' || a.state === 'sentback');
-      var act = '';
+      var act = '', NOTSENT = '<div class="gnote2 apnot">Not sent yet. The Studio gets it when you press Send for approval.</div>', first = !sending ? '' : v.busy || (!v.d && !v.fail) ? '<div class="gnote2 apnot aptopsend"><strong>Not sent yet</strong><span class="gstat run">' + esc(v.busy || 'Getting the latest numbers…') + '</span></div>' : v.fail ? '<div class="gnote2 apnot aptopsend"><strong>Not sent yet</strong></div>' : '<div class="gnote2 apnot aptopsend"><strong>Not sent yet</strong>' + btn('send', 'Send for approval', 1) + '</div>';
       if (v.busy) act = '<div class="apwait" role="status"><div class="spin sm"></div><span>' + esc(v.busy) + '</span></div>';
       else if (!v.d && !v.fail) act = '<div class="apwait" role="status"><div class="spin sm"></div><span>Getting the latest numbers from the show file…</span></div>';
       else if (v.fail) act = '<div class="gerr" role="alert">' + esc(v.fail) + '</div><div class="gbar">' + btn('reload', 'Try again', 1) + FxReport.link(v.fail) + '</div>';
       else if (deciding) act = v.back ? '<label class="gf">What should change? The line producer reads this.<textarea id="apNote" maxlength="500" rows="3">' + esc(v.note || '') + '</textarea></label><div class="gbar">' + btn('cancelback', 'Cancel') + btn('sendback', 'Send it back', 1) + '</div>' : '<div class="gbar">' + btn('back', 'Send back') + btn('approve', 'Approve version ' + ver, 1) + '</div>';
-      else if (sending) act = '<label class="gf">Note to the Studio (you can leave it empty)<textarea id="apNote" maxlength="500" rows="2">' + esc(v.note || '') + '</textarea></label><div class="gbar">' + btn('send', 'Send for approval', 1) + '</div>';
+      else if (sending) act = NOTSENT + '<label class="gf">Note to the Studio (you can leave it empty)<textarea id="apNote" maxlength="500" rows="2">' + esc(v.note || '') + '</textarea></label><div class="gbar">' + btn('send', 'Send for approval', 1) + '</div>';
       else if (a.state === 'waiting' && a.send) act = '<div class="gbar">' + btn('take', 'Take it back') + '</div>';
       var rec = function (l, id, id2, cls) { return '<div class="aprec ' + (cls || '') + '"><span>' + esc(l) + '</span><strong class="bn">' + n(id) + '</strong><span class="bn aploc">' + n(id2) + '</span></div>'; };
       return '<div class="gcard aprev"><div class="aptop"><button type="button" class="gback" data-ap="close">← Back to the budget</button>' + btn('print', '🖨 Print or save as PDF') + '</div><h2>' + (deciding ? 'Approve this budget?' : sending ? 'Review before you send' : 'Budget review') + '</h2><p class="gp">' + esc(words(a)) + (deciding && a.byName ? '. Sent by ' + esc(a.byName) : '') + '</p>' +
-        (a.state === 'waiting' && a.note ? '<div class="gnote2">Note: “' + esc(a.note) + '”</div>' : '') + (v.d && v.d.moved ? '<div class="gnote2">The numbers changed after it was sent.</div>' : '') + (v.err ? '<div class="gerr" role="alert" id="apErr">' + esc(v.err) + '</div>' : '') +
-        '<div class="apsum">' + H.SECS.map(function (s, i) { return rec(s, 's:' + i, 'sl:' + i); }).join('') + rec('Contingency', 'K:cont', 'KL:cont') + rec('BUDGET TOTAL', 'T:total', 'TL:total', 'big') + rec('Less anticipated incentives', 'T:less', 'TL:less') + rec('NET AFTER INCENTIVES', 'T:grand', 'TL:grand', 'big') + '</div>' +
+        (a.state === 'waiting' && a.note ? '<div class="gnote2">Note: “' + esc(a.note) + '”</div>' : '') + (v.d && v.d.moved ? '<div class="gnote2">The numbers changed after it was sent.</div>' : '') + (v.err ? '<div class="gerr" role="alert" id="apErr">' + esc(v.err) + '</div>' : '') + first +
+        '<div class="apsum">' + H.SECS.map(function (s, i) { return rec(s, 's:' + i, 'sl:' + i); }).join('') + rec('Contingency', 'K:cont', 'KL:cont') + (H.num('ct:') ? '<div class="aprec apct"><span data-n="ct:">' + esc(H.num('ct:')) + '</span></div>' : '') + rec('BUDGET TOTAL', 'T:total', 'TL:total', 'big') + rec('Less anticipated incentives', 'T:less', 'TL:less') + rec('NET AFTER INCENTIVES', 'T:grand', 'TL:grand', 'big') + '</div>' +
         '<div class="gg">' + H.box('Days', g.days.filter(function (l) { return /day/i.test(H.part(l).n); }).map(function (l) { return H.part(l).n.replace(/^Pro\b/, 'Production').replace(/ Day$/, '') + ' ' + H.part(l).v; }).join(' · ')) + H.box('Location', g.loc) + H.box('Unions', gl ? un.join(' · ') : 'Loading…') + '</div>' +
         '<h2>Check these</h2>' + (ready || v.busy ? checksHtml() : '<p class="gp">Checking…</p>') + changesHtml() + '<div class="apact">' + act + '</div>' + historyHtml() + '</div>';
     }
     // the last step of General Info
-    function step() { var a = appr(); return '<p class="gp">' + esc(words(a)) + '</p><div class="gbar apleft">' + btn('review', a.state === 'waiting' && a.decide ? 'Review it' : a.send && (a.state === 'draft' || a.state === 'sentback') ? 'Send for approval' : 'See the review page', 1) + btn('print', '🖨 Print or save as PDF') + '</div>' + historyHtml(); }
+    function step() { var a = appr(); return '<p class="gp">' + esc(words(a)) + '</p><div class="gbar apleft">' + btn('review', a.state === 'waiting' && a.decide ? 'Review it' : a.send && (a.state === 'draft' || a.state === 'sentback') ? 'Review and send' : 'See the review page', 1) + btn('print', '🖨 Print or save as PDF') + '</div>' + historyHtml(); }
 
     // ---- doing it ----
     function keep() { var e = document.getElementById('apNote'); if (e) rv().note = e.value; }
     function setAppr(a) { var B = H.B(); [B.srv, B.d].forEach(function (d) { if (!d) return; d.appr = a; if (a.state === 'waiting' && d.role !== 'Studio') d.canEdit = false; if (a.state === 'approved') { d.locked = true; d.canEdit = false; } }); window.FxApi.pre.forget('globals'); window.FxApi.pre.put('budget', B.srv); if (window.FxApp && window.FxApp.budget) window.FxApp.budget(a); }
     function open() {
       var B = H.B(); if (H.dirty() || H.busy()) { B.err = 'Save your changes first. Then open the review.'; H.bar(); return; }
-      B.apMsg = B.apErr = ''; B.tab = 'review'; B.rv = {}; H.paint(); window.scrollTo(0, 0); load();
+      B.apMsg = B.apErr = B.apSent = ''; B.apWarn = false; B.tab = 'review'; B.rv = {}; H.paint(); window.scrollTo(0, 0); load();
     }
     function took(r) { var v = rv(); v.d = r; H.take(r); window.FxApi.pre.put('budget', r); }
     function load() {
@@ -118,12 +118,21 @@
       var g = window.FxApi.pre.warm('globals', function () { return window.FxApi.globalsGet(); }); if (g && g.then) g.then(function () { if (H.B() === mine && mine.rv === v && mine.tab === 'review' && !v.busy) { keep(); H.paint(); } });
       return window.FxApi.budgetReview().then(function (r) { if (H.B() !== mine || mine.rv !== v) return; if (!r || !r.ok) v.fail = (r && r.error) || 'The numbers could not be loaded.'; else { keep(); took(r); } if (mine.tab === 'review') H.paint(); });
     }
-    function done(a, msg) { var B = H.B(); setAppr(a); B.rv = null; B.tab = 'sheet'; B.apMsg = msg; B.hist = null; H.paint(); window.scrollTo(0, 0); loadHist(); H.refresh(); }
+    // leaving the review page while the budget can still be sent, or is being sent: never silently (Change 675)
+    function unsent() { var B = H.B(), a = appr(), v = rv(); return a.send && (a.state === 'draft' || a.state === 'sentback') && (!v.busy || v.sending); }
+    function leaving() { var B = H.B(); if (unsent()) { B.apMsg = 'Not sent. The Studio has not received this budget. Press Review and send when you are ready.'; B.apWarn = true; } }
+    function leaveBox() {
+      var busy = rv().busy; return '<div class="gmodal"><div class="gdlg" role="dialog" aria-label="The budget is not sent yet">' + (busy ? '<strong>The budget is being sent</strong><p>Wait until it says that it was sent. This takes a few seconds.</p><div class="gdbtn"><button id="lvStay" class="gsave">Wait for it</button></div>'
+        : '<strong>The budget is not sent yet</strong><p>The Studio has not received it. To send it, stay here and press Send for approval.</p><div class="gdbtn"><button id="lvStay" class="gsave">Stay here</button><button id="lvGo" class="gback">Leave without sending</button></div>') + '</div></div>';
+    }
+    function failed(why) { window.FxApi.reportProblem({ kind: 'send', message: 'A budget was not sent for approval', detail: String(why || '').slice(0, 200) }); }     // the back end notes its own refusals too; this one also covers no answer at all
+    function done(a, msg) { var B = H.B(); setAppr(a); B.rv = null; B.tab = 'sheet'; B.leave = ''; B.leaveSend = false; B.apWarn = false; B.apSent = a.state === 'waiting' ? a.at || new Date().toISOString() : ''; B.apMsg = msg; B.hist = null; H.paint(); window.scrollTo(0, 0); loadHist(); H.refresh(); }
     function answer(mine, v, r, msg, want) {
       if (H.B() !== mine) { window.FxApi.pre.forget('budget'); window.FxApi.pre.forget('globals'); if (r && r.ok && window.FxApp && window.FxApp.budget) window.FxApp.budget(r.appr); return; }
       if (r && r.ok) return done(r.appr, typeof msg === 'function' ? msg(r) : msg);
       if (r && r._net) return lost(mine, v, msg, want, 0);
-      v.busy = ''; v.err = (r && r.error) || 'That did not work. Try again.'; mine.hist = null; loadHist();
+      if (want === 'waiting') failed(r && r.error); v.sending = false; mine.leave = ''; mine.leaveSend = false;
+      v.busy = ''; v.err = (want === 'waiting' ? 'Not sent. ' : '') + ((r && r.error) || 'That did not work. Try again.'); mine.hist = null; loadHist();
       if (r && r.tabs) took(r); else if (r && r.appr) { setAppr(r.appr); H.refresh(); } H.paint(); var e = document.getElementById('apErr'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' });
     }
     function lost(mine, v, msg, want, n) {             // no answer came back: look at what really happened instead of guessing
@@ -134,25 +143,26 @@
           if (H.B() !== mine) return;
           if (r && r.ok && r.appr.state === want) return done(r.appr, typeof msg === 'function' ? msg({ version: r.appr.version }) : msg);
           if (n < (want === 'approved' ? 7 : 1)) return lost(mine, v, msg, want, n + 1);
-          v.busy = ''; if (r && r.ok) { took(r); v.err = 'It did not go through. Try again.'; } else v.err = (r && r.error) || 'The Fixer does not answer. Check your internet, then look here again.'; H.paint();
+          if (want === 'waiting') failed('No answer came back. ' + (r && r.ok ? 'Looked again: still ' + r.appr.state : (r && r.error) || '')); v.sending = false; mine.leave = ''; mine.leaveSend = false;
+          v.busy = ''; if (r && r.ok) { took(r); v.err = want === 'waiting' ? 'Not sent. It did not go through. Try again.' : 'It did not go through. Try again.'; } else v.err = (r && r.error) || 'The Fixer does not answer. Check your internet, then look here again.'; H.paint();
         });
       }, n ? 20000 : 4000);
     }
-    function go(text, fn, msg, want) { var mine = H.B(), v = rv(); if (v.busy) return; keep(); v.busy = text; v.err = ''; H.paint(); fn(v).then(function (r) { answer(mine, v, r, msg, want); }); }
+    function go(text, fn, msg, want) { var mine = H.B(), v = rv(); if (v.busy) return; keep(); v.busy = text; v.err = ''; H.paint(); if (want === 'waiting') window.scrollTo(0, 0); fn(v).then(function (r) { answer(mine, v, r, msg, want); }); }
     function click(k) {
       var B = H.B(), v = rv(), A = window.FxApi;
       if (k === 'review') return open();
-      if (k === 'close') { if (v.busy) return; B.tab = 'sheet'; B.rv = null; H.paint(); return; }
+      if (k === 'close') { if (v.busy) return; leaving(); B.tab = 'sheet'; B.rv = null; H.paint(); return; }
       if (k === 'reload') { v.d = null; v.fail = ''; H.paint(); load(); return; }
       if (k === 'print') { window.FxPrint.open(H); return; }
       if (k === 'back') { v.back = true; v.err = ''; H.paint(); document.getElementById('apNote').focus(); return; }
       if (k === 'cancelback') { keep(); v.back = false; H.paint(); return; }
-      if (k === 'send') return go('Sending…', function () { return A.sendBudget(v.d.sig, v.note || ''); }, '✓ Sent. The Studio will look at it.', 'waiting');
+      if (k === 'send') { if (!v.d || v.busy) return; v.sending = true; } if (k === 'send') return go('Sending…', function () { return A.sendBudget(v.d.sig, v.note || ''); }, '', 'waiting');
       if (k === 'approve') return go('Approving: locking the budget and building the actuals. This takes about two minutes. It carries on if you leave this page.', function () { return A.approveBudget(v.d.sig, v.d.appr.at); }, function (r) { return '✓ Approved as version ' + r.version + '.'; }, 'approved');
       if (k === 'sendback') { keep(); if ((v.note || '').trim().length < 3) { v.err = 'Write a note first, so the line producer knows what to change.'; H.paint(); return; } return go('Sending it back…', function () { return A.returnBudget(v.d.appr.at, v.note); }, '✓ Sent back. The line producer sees your note.', 'sentback'); }
       if (k === 'take') {
         if (B.tab === 'review') return go('Taking it back…', function () { return A.takeBackBudget(); }, '✓ Taken back. It is a draft again.', 'draft');
-        if (B.apBusy) return; var mine = B; B.apBusy = 'Taking it back…'; B.apMsg = B.apErr = ''; H.paint();
+        if (B.apBusy) return; var mine = B; B.apBusy = 'Taking it back…'; B.apMsg = B.apErr = B.apSent = ''; H.paint();
         A.takeBackBudget().then(function (r) { mine.apBusy = ''; if (H.B() !== mine) { A.pre.forget('budget'); return; } if (r && r.ok) { setAppr(r.appr); mine.apMsg = '✓ Taken back. You can change it again.'; mine.hist = null; if (mine.d) mine.d.canEdit = mine.srv.canEdit = !mine.d.viewOnly; } else { mine.apErr = (r && r.error) || 'That did not work. Try again.'; if (r && r.appr) setAppr(r.appr); } H.paint(); loadHist(); H.refresh(); });
       }
     }
@@ -161,10 +171,10 @@
       if (a('data-ap')) { click(a('data-ap')); return true; }
       if (a('data-apopen') !== null) { keep(); var o = rv().open || (rv().open = {}); o[a('data-apopen')] = !o[a('data-apopen')]; H.paint(); return true; }
       if (a('data-apgo')) { if (window.FxApp) window.FxApp.leave(a('data-apgo')); return true; }
-      if ((q = a('data-apline'))) { q = q.split('|'); var g = B.groups[q[0]]; B.open['s' + g.t] = B.open['c' + g.cat] = B.open['g' + g.id] = true; B.tab = 'sheet'; B.rv = null; H.paint(); var e = document.querySelector('[data-row="' + q[1] + '|' + q[2] + '"]'); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('apmark'); } return true; }
+      if ((q = a('data-apline'))) { q = q.split('|'); var g = B.groups[q[0]]; B.open['s' + g.t] = B.open['c' + g.cat] = B.open['g' + g.id] = true; leaving(); B.tab = 'sheet'; B.rv = null; H.paint(); var e = document.querySelector('[data-row="' + q[1] + '|' + q[2] + '"]'); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('apmark'); } return true; }
       return false;
     }
-    return { strip: strip, view: view, step: step, onClick: onClick, open: open, loadHist: loadHist, checks: checks, appr: appr };
+    return { strip: strip, view: view, step: step, onClick: onClick, open: open, loadHist: loadHist, checks: checks, appr: appr, unsent: unsent, leaving: leaving, leaveBox: leaveBox };
   }
   window.FxApprove = { make: make, words: words, when: when };
 })();

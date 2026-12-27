@@ -4,7 +4,7 @@ var FxApi = (function () {
   var KEY = 'fx_token';
   var APP = String(window.FXV || '0');   // the version in index.html (the only place it is written)
   function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); home.clear(); } } catch (e) {} }
+  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); localStorage.removeItem('fx_late'); home.clear(); } } catch (e) {} }
 
   // ---- A small copy of Home kept on this device so Home draws at once (Change 632). ONLY: show title, show dates, first name, step ticks.
   // No contact details, no money, no company, bank or tax details, nothing from Globals. Tied to this sign-in (a hash of the session token), so another
@@ -75,6 +75,7 @@ var FxApi = (function () {
       .then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail)
       .then(function (r) {
         if (r && r.signedOut) setToken('');
+        if (!quiet && r && r.ok && token()) sendLate();
         if (r && r.v && Number(r.v) > Number(APP)) checkNew();
         var ms = Date.now() - t0;
         if (!quiet && token()) {
@@ -84,6 +85,10 @@ var FxApi = (function () {
         return r;
       });
   }
+  var LATE = 'fx_late';                                 // names of what failed, never anything typed (Change 675)
+  function keepLate(p) { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); L.push({ kind: p.kind, message: p.message, detail: txt(p.detail) + ' (told later, ' + new Date().toISOString() + ')' }); localStorage.setItem(LATE, JSON.stringify(L.slice(-5))); } catch (e) {} }
+  function sendLate() { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); if (!L.length) return; localStorage.removeItem(LATE); L.forEach(function (p) { tell(p); }); } catch (e) {} }
+  function tell(p, ctx) { return call('reportProblem', ctx ? Object.assign({}, p, { ctx: ctx }) : p).then(function (r) { if (r && r._net && p.kind === 'send') keepLate(p); return r; }); }
   function report(p) { try { return call('reportProblem', p); } catch (e) { return Promise.resolve({ ok: false }); } }
 
   // ---- memory-only copy of a screen's data (never localStorage, never the service worker). Dropped at sign-out and when the show changes. ----
@@ -136,7 +141,7 @@ var FxApi = (function () {
     saveLocation: function (to, from, confirm) { return call('saveLocation', { to: to, from: from, confirm: !!confirm }); },
     locationCheck: function () { return call('locationCheck'); },
     // from = {screen, step} when the person asks from Help about the screen they came from
-    reportProblem: function (p, from) { if (from && from.screen) p = Object.assign({}, p, { ctx: Object.assign(context(), { screen: from.screen, step: from.step || '' }) }); return call('reportProblem', p); },
+    reportProblem: function (p, from) { if (from && from.screen) p = Object.assign({}, p, { ctx: Object.assign(context(), { screen: from.screen, step: from.step || '' }) }); return p.kind === 'send' ? tell(p) : call('reportProblem', p); },
     supportShows: function () { return call('supportShows'); },
     supportFix: function (on) { return call('supportFix', { on: !!on }); },
     problems: function () { return call('problems'); },
