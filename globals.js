@@ -362,7 +362,8 @@
   function budgetSync(mine) {
     if (!FxApi.budgetSync || mine.d && mine.d.viewOnly) return;
     if (FxApi.pre.forget) FxApi.pre.forget('budget');
-    FxApi.budgetSync().then(function (r) {
+    syncs++; FxApi.budgetSync().then(function (r) {
+      syncs--;
       if (FxApi.pre.forget) FxApi.pre.forget('budget');
       if (window.FxBudget && FxBudget.isOpen()) FxBudget.refresh(); else if (FxApi.budgetGet) FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); });
       if (G !== mine) return;
@@ -400,9 +401,18 @@
     if (G.sent) { G.leave = to; G.leaveBusy = true; G.onLeave = proceed; paint(); return false; }                              // a save is running: ask
     return true;
   }
+  var syncs = 0;                                         // the budget lines still follow a save
+  function running() { return syncs > 0 || !!G && !!(G.sent || G.loc && (G.loc.saving || G.loc.busy)); }
+  function renew() {                                     // Refresh (Change 682): get now, show only when the app says so
+    var mine = G; if (!G) return Promise.resolve({ ok: true });
+    return FxApi.globalsGet().then(function (r) {
+      if (!r || !r.ok) return r;
+      return { ok: true, apply: function () { if (G !== mine) return; if (G.sent) return; FxApi.pre.put('globals', r); if (!G.d) { open(host); return; } mergeFresh(r); G.error = ''; if (typing()) refreshBar(); else paint(); } };
+    });
+  }
   function rehost(el) { host = el; paint(); }
   function stepName() { return G ? STEPS[G.step] || '' : ''; }
   function isOpen() { return !!G; }
   function close() { G = null; host = null; }
-  window.FxGlobals = { stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, busy: busy, pending: function () { return G ? pending() : []; }, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
+  window.FxGlobals = { running: running, renew: renew, stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, busy: busy, pending: function () { return G ? pending() : []; }, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
 })();

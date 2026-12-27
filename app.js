@@ -85,6 +85,7 @@
 
   // ---------- rendering ----------
   function render() {
+    if (S.view !== 'app') { closeProfile(); hush(); supRoom(); }
     if (S.view === 'movies' || S.view === 'noaccess') { closeScreens(); $app.innerHTML = S.view === 'movies' ? moviesHtml() : noAccessHtml(); bindMovies(); return; }
     if (S.view === 'loading') { $app.innerHTML = loadingHtml(); bindLoading(); return; }
     if (S.view === 'signin' || S.view === 'code') { $app.innerHTML = signinHtml(); bindSignin(); return; }
@@ -190,7 +191,7 @@
     then();
   }
   function askMovie() { leaveScreen('movies', function () { S.view = 'movies'; S.menu = false; S.tour = null; S.note = ''; render(); window.scrollTo(0, 0); }); }
-  function forgetMovie() { closeScreens(); loadSeq++; clearTimers(); if (window.FxReport && FxReport.forget) FxReport.forget(); if (window.FxSupportUI) FxSupportUI.reset(); S.data = null; S.home = null; S.support = null; S.stale = false; S.refreshFail = ''; S.menu = false; S.tour = null; S.note = ''; }
+  function forgetMovie() { closeScreens(); endRefresh(); hush(); closeProfile(); S.me = null; S.updated = ''; loadSeq++; clearTimers(); if (window.FxReport && FxReport.forget) FxReport.forget(); if (window.FxSupportUI) FxSupportUI.reset(); S.data = null; S.home = null; S.support = null; S.stale = false; S.refreshFail = ''; S.menu = false; S.tour = null; S.note = ''; }
   function openMovie(key) {
     if (S.data && key === FxApi.movie()) { S.view = 'app'; render(); return; }
     if (S.data) { S.screen = 'home'; S.tab = 'start'; history.replaceState(null, '', location.pathname + location.search); }      // out of an open movie: Home of the other one. From the first question: the screen in the address
@@ -234,11 +235,11 @@
     var d = S.data, ph = phase(d.show), scrName = S.screen === 'home' ? 'Home' : label(S.screen);
     return (S.support ? supBarHtml() : '') + '<div class="root' + (S.support ? ' insup' : '') + '">' +
       '<div class="phbar"><button id="ham" aria-label="Menu">' + (S.menu ? '✕' : '☰') + '</button>' +
-      '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div></div>' +
+      '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div>' + refreshBtn('Ph') + meBtn('Ph') + '</div>' +
       navHtml() +
       '<main>' + staleBarHtml() +
       '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
-      '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span><button class="pill" id="out">Sign out</button></span></div>' +
+      '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span>' + refreshBtn('Top') + meBtn('Top') + '</span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
       '</main>' + tourHtml() + '</div>';
   }
@@ -316,7 +317,7 @@
     if (!sure && S.screen === 'Globals' && x !== 'Globals' && window.FxGlobals && !FxGlobals.guard(x, function (to) { go(to, fromHash, true); })) return;   // unsaved changes: ask first
     if (!sure && S.screen === 'Budget' && x !== 'Budget' && window.FxBudget && !FxBudget.guard(x, function (to) { go(to, fromHash, true); })) return;
     if (x === 'Help' && S.screen !== 'Help' && S.tour == null && window.FxReport) FxReport.came(ctxNow());        // Ask the Admin on Help tells which screen the person came from
-    S.screen = x; S.menu = false;
+    S.screen = x; S.menu = false; closeProfile();
     if (x === 'home' && S.data) {} else if (S.data && x !== 'Budget' && S.data.steps.indexOf(x) >= 0 && S.data.progress.indexOf(x) < 0) {   // the Budget is ticked by its approval, not by opening it (Change 650)
       if (!S.support) { S.data.progress.push(x); FxApi.markStep(x); if (!S.stale) FxApi.home.put(S.data); }
     }
@@ -341,8 +342,134 @@
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
-    on('out', function () { leaveScreen('signout', signOut); });
     on('mvSwitch', askMovie);
+    ['Top', 'Ph'].forEach(function (k) { on('me' + k, openProfile); on('rf' + k, function () { refreshNow(); }); });
+    supRoom();
+  }
+
+  // ---------- who is signed in, and Profile (Change 682). It only shows and switches; nothing is edited here. ----------
+  // S.me = the person who signed in, as the back end says (never from the browser). In Support view this stays the Studio person. The saved Home copy only knows a first name.
+  function me() { return S.me || (S.support ? {} : S.data && S.data.user) || {}; }
+  function roleWord(r) { r = String(r || ''); return /^lp$/i.test(r) ? 'Line Producer' : r; }
+  function initials(u) { var w = String(u.name || '').trim().split(/\s+/).filter(Boolean), one = function (x) { return Array.from(x)[0] || ''; }; return ((w.length ? one(w[0]) + (w.length > 1 ? one(w[w.length - 1]) : '') : one(String(u.email || ''))) || '?').toUpperCase(); }
+  function meBtn(k) {
+    var u = me(), t = [u.name || u.email || 'Profile', roleWord(u.role)].filter(Boolean).join(' · ');
+    return '<button type="button" class="mebtn" id="me' + k + '" aria-haspopup="dialog" aria-label="Profile: ' + esc(t) + '"><span class="mebadge" aria-hidden="true">' + esc(initials(u)) + '</span>' + (k === 'Top' ? '<span class="mename">' + esc(t) + '</span>' : '') + '</button>';
+  }
+  function refreshBtn(k) { return '<button type="button" class="' + (k === 'Top' ? 'pill ' : '') + 'rfbtn" id="rf' + k + '" aria-label="Refresh"><span class="rfic" aria-hidden="true">↻\uFE0E</span>' + (k === 'Top' ? ' Refresh' : '') + '</button>'; }
+  var prof = null;                                       // the open Profile; it lives beside #app, so a redraw underneath does not touch it
+  function openProfile() { if (S.view !== 'app' || !S.data) return; closeProfile(); prof = document.createElement('div'); prof.id = 'fxprof'; prof.className = 'mewrap'; document.body.appendChild(prof); drawProfile(); prof.querySelector('#pfX').focus(); }
+  function closeProfile(back) { if (!prof) return; prof.remove(); prof = null; if (back) { var b = ['meTop', 'mePh'].map(function (i) { return document.getElementById(i); }).filter(function (e) { return e && e.offsetWidth; })[0]; if (b) b.focus({ preventScroll: true }); } }
+  function drawProfile() {
+    if (!prof || !S.data) return;
+    var u = me(), wait = S.stale || !S.data.user.role ? 'Loading…' : 'Not set yet', title = (S.data.show.title || 'Untitled movie').toUpperCase(), had = document.activeElement && prof.contains(document.activeElement) ? document.activeElement.id : '';
+    var row = function (l, v) { return '<div class="merow"><span>' + l + '</span><strong>' + esc(v) + '</strong></div>'; };
+    prof.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Profile"><div class="mehead"><span class="mebadge big" aria-hidden="true">' + esc(initials(u)) + '</span><strong>Profile</strong><button type="button" id="pfX" class="mex" aria-label="Close Profile">✕</button></div>' +
+      row('Name', u.name || wait) + row('Email', u.email || wait) + row('Role on this movie', roleWord(u.role) || wait) +
+      (canSwitch() ? '<label class="merow"><span>Movie</span><select id="pfMovie">' + S.movies.map(function (m, i) { return '<option value="' + i + '"' + (m.key === FxApi.movie() ? ' selected' : '') + '>' + esc((m.title || 'Untitled movie').toUpperCase()) + '</option>'; }).join('') + '</select></label>' : row('Movie', title)) +
+      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">↻\uFE0E Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+    var on = function (id, fn) { document.getElementById(id).onclick = fn; };
+    on('pfX', function () { closeProfile(true); }); on('pfRf', function () { closeProfile(true); refreshNow(); }); on('out', function () { closeProfile(); leaveScreen('signout', signOut); });
+    var mv = document.getElementById('pfMovie'); if (mv) mv.onchange = function () { var k = S.movies[+mv.value].key; closeProfile(); if (k !== FxApi.movie()) leaveScreen('movies', function () { openMovie(k); }); };      // Profile is drawn new the next time, so after "Stay here" it shows the movie that is really open
+    prof.onclick = function (e) { if (e.target === prof) closeProfile(true); };
+    if (had && document.getElementById(had)) document.getElementById(had).focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!prof) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeProfile(true); return; }
+    if (e.key !== 'Tab') return;
+    var L = Array.from(prof.querySelectorAll('button,select')), i = L.indexOf(document.activeElement), to = e.shiftKey ? (i <= 0 ? L.length - 1 : -1) : (i < 0 || i === L.length - 1 ? 0 : -1);
+    if (to >= 0) { e.preventDefault(); L[to].focus(); }
+  });
+  // the height of the yellow support bar (it wraps on a phone): what sticks to the top sits under it
+  var supEye = window.ResizeObserver ? new ResizeObserver(function () { supRoom(true); }) : null;
+  function supRoom(seen) { var b = S.view === 'app' ? $app.querySelector('.supbar') : null; document.documentElement.style.setProperty('--sup', (b ? Math.floor(b.getBoundingClientRect().height) : 0) + 'px'); if (supEye && !seen) { supEye.disconnect(); if (b) supEye.observe(b); } }
+
+  // ---------- Refresh (Change 682): new data for the open screen, the show and the budget status, without leaving the place ----------
+  // Nothing on the screen changes until every answer is there. RF = the refresh that runs; a change of movie, person or support view ends it (its answers never come: see api.js).
+  var RF = null, noteTimer = null;
+  function hush() { clearTimeout(noteTimer); var e = document.getElementById('rfnote'); if (e) e.remove(); }
+  function say(kind, text) {                             // run, ok, wait (go away by themselves) or bad (stays, with Try again)
+    hush(); var e = document.createElement('div'); e.id = 'rfnote'; e.className = 'rfnote ' + kind; e.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+    e.innerHTML = (kind === 'run' ? '<span class="spin sm"></span>' : '') + '<span>' + esc(text) + '</span>' + (kind === 'bad' ? '<button type="button" id="rfAgain">Try again</button><button type="button" id="rfX" aria-label="Close this message">✕</button>' : '');
+    document.body.appendChild(e); if (kind === 'ok' || kind === 'wait') noteTimer = setTimeout(hush, kind === 'ok' ? 6000 : 8000);
+    if (kind === 'bad') { document.getElementById('rfAgain').onclick = function () { refreshNow(); }; document.getElementById('rfX').onclick = hush; }
+  }
+  function updated() { S.updated = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); say('ok', '✓ Updated at ' + S.updated); drawProfile(); }
+  function endRefresh() { if (RF) { RF = null; hush(); } rfButtons(); }
+  function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(!!RF)); }); }
+  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy()); }
+  function refreshNow() {
+    if (RF || S.view !== 'app' || !S.data) return;
+    if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); return; }      // the first load is still on its way: that is the refresh
+    if (running()) { say('wait', 'Something is still being saved or sent. Wait until it is finished, then press Refresh.'); return; }
+    if (S.screen === 'Budget' && FxBudget.badBox && FxBudget.badBox()) { say('wait', 'One box holds something that does not work. Correct it first, then press Refresh.'); return; }
+    if (S.screen === 'Budget' && FxBudget.reviewing && FxBudget.reviewing()) { doRefresh(); return; }      // the review page stays open, with its note: nothing is left, so nothing is asked
+    leaveScreen('refresh', doRefresh);
+  }
+  function doRefresh() {
+    if (RF || S.view !== 'app' || !S.data) return;
+    var mine = RF = {}, t0 = Date.now(); say('run', 'Refreshing…'); rfButtons();
+    var off = function () { return RF !== mine; };
+    var fail = function (why) { if (off()) return; RF = null; rfButtons(); say('bad', 'Not refreshed. ' + (why || 'Try again.') + ' What you see is from before.'); };
+    var go1 = function () {
+      if (off()) return;
+      if (running()) { if (Date.now() - t0 > 90000) return fail('A save is still running.'); setTimeout(go1, 300); return; }      // "Save and go": the budget lines still follow Globals
+      mine.end = setTimeout(function () { fail('The Fixer takes too long to answer.'); }, 100000);
+      FxApi.checkNew(true).then(function (v) {
+        if (off()) return;
+        if (v && !unsaved()) { clearTimeout(mine.end); keepPlace(); location.reload(); return; }
+        var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : Promise.resolve({ ok: true });
+        return Promise.all([FxApi.me(), FxApi.showRefresh(), part]).then(function (a) {
+          clearTimeout(mine.end); if (off()) return;
+          var r = a[0], x = a[1], p = a[2], bad = a.filter(function (q) { return !q || !q.ok; })[0];
+          if (r && r.ok && r.user && scr === 'Budget' && /^team$/i.test(r.user.role || '')) { bad = !x || !x.ok ? x || {} : null; p = {}; }      // the role changed: this screen closes below
+          if (bad !== undefined && bad !== null) { if (bad.signedOut && !unsaved()) { endRefresh(); closeScreens(); FxApi.pre.drop(); S.data = null; S.err = ''; S.view = 'signin'; render(); return; } return fail(bad.error); }
+          if (r.choose) { RF = null; load(); return; }
+          RF = null; FxApi.pre.drop(); took(r);
+          if (x.show) S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget);
+          if (!S.support) FxApi.home.put(S.data);
+          if (p.apply) p.apply();
+          if (!allowed(S.screen)) go('home', false, true); else redraw();
+          updated(); warm();
+        });
+      }).catch(function (e) { clearTimeout(mine.end); fail('Something went wrong on this page.'); if (window.console) console.warn(e); });
+    };
+    go1();
+  }
+  // what `me` answered becomes what the shell shows (the first load and Refresh)
+  function took(r) {
+    if (r.me) S.me = r.me; else if (!S.support) S.me = r.user;
+    if (!S.support) S.movies = r.movies || [];
+    S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
+    if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
+  }
+  // Draw again and stay in the same place. Globals and Budget draw themselves; only what is around them is changed, so nobody who types loses the box.
+  function redraw() {
+    var y = window.pageYOffset, n = $app.querySelector('nav.menu'), ny = n ? n.scrollTop : 0, f = document.activeElement && document.activeElement.id;
+    if (S.screen === 'Globals' || S.screen === 'Budget') {
+      var t = document.createElement('div'); t.innerHTML = shellHtml();
+      ['.supbar', '.phbar', 'nav.menu', '.top'].forEach(function (q) { var a = $app.querySelector(q), b = t.querySelector(q); if (a && b) a.replaceWith(b); }); bindShell();
+    } else render();
+    n = $app.querySelector('nav.menu'); if (n) n.scrollTop = ny; window.scrollTo(0, y); if (f && /^(me|rf)(Top|Ph)$/.test(f)) document.getElementById(f).focus({ preventScroll: true });
+  }
+  // ---- a newer version is loaded instead: the place is kept for that one reload (this tab only, wiped as soon as it is used) ----
+  var PLACE = 'fx_place', place = null;
+  function keepPlace() {
+    if (place || S.view !== 'app' || !S.data || S.stale) return;
+    try { sessionStorage.setItem(PLACE, JSON.stringify({ at: Date.now(), m: FxApi.movie(), screen: S.screen, tab: S.tab, y: window.pageYOffset, g: window.FxGlobals && FxGlobals.isOpen() ? FxGlobals.stepName() : '', b: window.FxBudget && FxBudget.keep ? FxBudget.keep() : null, s: S.support ? { show: S.support.show, as: S.support.as } : null })); } catch (e) {}
+  }
+  function dropPlace() { place = null; try { sessionStorage.removeItem(PLACE); } catch (e) {} }
+  function takePlace() {
+    try { place = JSON.parse(sessionStorage.getItem(PLACE) || 'null'); } catch (e) {}
+    if (!place || Date.now() - place.at > 120000 || !FxApi.hasToken() || link()) { dropPlace(); return; }
+    S.tab = place.tab || 'start'; if (place.g) FxGlobals.wantStep(place.g); if (place.b) FxBudget.wantPlace(place.b);
+    var p = place, end = Date.now() + 40000, t = setInterval(function () {
+      if (place !== p || Date.now() > end || /^(signin|code|movies|noaccess|install|loadfail)$/.test(S.view)) { clearInterval(t); if (place === p) dropPlace(); return; }
+      if (S.view !== 'app' || S.stale || !!p.s !== !!S.support) return;
+      if (S.screen === p.screen && (S.screen === 'Budget' ? !(FxBudget._state() || {}).d : S.screen === 'Globals' ? !(FxGlobals._state() || {}).d : false)) return;
+      clearInterval(t); dropPlace(); if (S.screen === p.screen) { if (p.b && S.screen === 'Budget') FxBudget.scrollTo(p.b); window.scrollTo(0, p.y || 0); } updated();
+    }, 100);
   }
 
   // The Budget page (or the back end) knows the status better than the copy Home was drawn from.
@@ -392,7 +519,7 @@
   function enterSupport(show, email, screen, step) {
     if (window.FxGlobals && FxGlobals.dirty() && !confirm('You have unsaved Globals changes. Leave them?')) return;
     if (window.FxBudget && FxBudget.dirty() && !confirm('You have unsaved budget changes. Leave them?')) return;
-    closeScreens();
+    closeScreens(); endRefresh();
     var keep = S.support ? S.home : S.data;
     loadSeq++; clearTimers(); S.stale = false; S.refreshFail = '';          // a Home refresh still on its way must not replace the show being supported
     FxApi.setSupport({ show: show, as: email });
@@ -400,6 +527,7 @@
     FxApi.me().then(function (r) {
       if (!r.ok) { FxApi.setSupport(null); S.support = null; S.view = 'app'; render(); alert(r.error || 'Could not open that show.'); return; }
       if (!S.support) S.home = keep;
+      if (r.me) S.me = r.me;
       S.support = { show: show, as: email, name: r.user.name, fixUntil: r.support ? r.support.fixUntil : 0 };
       S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio', budget: r.budget };
       S.view = 'app'; S.tab = 'start'; S.screen = ONE[screen] && screen !== 'Support' ? screen : 'home';
@@ -408,7 +536,7 @@
     });
   }
   function exitSupport() {
-    closeScreens();
+    closeScreens(); endRefresh(); closeProfile();
     FxApi.setSupport(null); clearInterval(fixTimer);
     S.data = S.home; S.support = null; S.home = null; S.screen = 'Support'; S.view = 'app'; render(); warm();
   }
@@ -438,10 +566,10 @@
     timers.push(setTimeout(function () { S.slow = 2; if (S.view === 'loading' || S.stale) render(); }, 25000));
   }
   function load() {
-    var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code ? null : FxApi.home.get();
+    var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code || (place && place.s) ? null : FxApi.home.get();
     S.refreshFail = '';
     if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
-      S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, realRole: '' };
+      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, realRole: '' };
       S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
     } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
     FxApi.me(code).then(function (r) {
@@ -452,20 +580,21 @@
       }
       if (!r.ok && r.noAccess) { S.data = null; S.stale = false; S.err = r.error; if (S.view === 'install') return; S.view = 'noaccess'; render(); return; }
       if (!r.ok) {
+        if (S.wantNote) { S.wantNote = false; hush(); }
         if (S.stale && !r.signedOut) { S.refreshFail = r.error || 'Could not update.'; render(); return; }
         S.stale = false; S.data = null; S.err = r.signedOut ? '' : r.error; FxApi.pre.drop();
         if (S.view === 'install') return;       // leaving the Install page starts again
         S.view = r.signedOut ? 'signin' : 'loadfail'; render(); return;
       }
       var was = S.stale; S.stale = false; S.refreshFail = '';
-      if (!S.support) { if (code) dropLink(); if (FxApi.setMovie) FxApi.setMovie(r.movie || ''); S.movies = r.movies || []; S.note = ''; }
-      S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: S.support ? 'Studio' : r.user.role, budget: r.budget, waiting: r.waiting };
-      if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
+      if (!S.support) { if (code) dropLink(); if (FxApi.setMovie) FxApi.setMovie(r.movie || ''); S.note = ''; }
+      took(r);
       if (!S.support) FxApi.home.put(r);
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
       if (S.view === 'install') return;         // the show is ready for when the person leaves the Install page
+      if (place && place.s && !S.support) { if (isStudio()) { enterSupport(place.s.show, place.s.as, place.screen); return; } dropPlace(); }      // a new version was loaded in Support view: back to the same person
       S.view = 'app'; if (!was) S.screen = fromHash(); else if (S.screen === 'home') S.screen = fromHash();
-      render(); warm();
+      render(); warm(); drawProfile(); if (S.wantNote) { S.wantNote = false; updated(); }
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
       if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
         if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;
@@ -483,7 +612,7 @@
     if (show && !b) {
       b = document.createElement('div'); b.id = 'newver'; b.className = 'newver'; b.setAttribute('role', 'status');
       b.innerHTML = '<span>A new version is ready.</span><button type="button">Refresh</button>';
-      b.querySelector('button').onclick = function () { if (!unsaved()) location.reload(); };
+      b.querySelector('button').onclick = function () { if (!unsaved()) { keepPlace(); location.reload(); } };
       document.body.appendChild(b);
     } else if (!show && b) b.remove();
   }
@@ -499,12 +628,12 @@
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadController || reloaded) return;
       if (unsaved()) return;                    // the notice below asks for a refresh once everything is saved
-      reloaded = true; location.reload();
+      reloaded = true; keepPlace(); location.reload();
     });
   }
   // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
-  function start() { takeLink(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
+  function start() { takeLink(); takePlace(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
   if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
-  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, leave: function (to) { go(to); } };
+  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, refresh: refreshNow, leave: function (to) { go(to); } };
 })();

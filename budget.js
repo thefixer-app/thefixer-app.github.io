@@ -17,6 +17,7 @@
   function pct(p) { return (Math.round(p * 10000) / 100) + '%'; }
   var PHONE = '(max-width:700px), (max-height:500px) and (pointer:coarse)';      // the same words as in app.css: a phone held sideways is still a phone
   function phone() { return !!(window.matchMedia && matchMedia(PHONE).matches); }
+  function touch() { return phone() || !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); }      // a finger: Open all and Close all are in the bar that stays in view (Change 682)
   function clock(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
 
   // ---- Globals labels: "Pro Day - 6", "Crew Head Daily - $300". Screen names: Crew Key = sheet "Crew Head", Crew 2nd = sheet "Crew Key". ----
@@ -250,7 +251,7 @@
     var L = (f === 'amt' ? B.d.g.days : B.d.g.rates).filter(function (l) { return f !== 'amt' || w.k === 'A' || !/\d\.\d+$/.test(l); }).map(function (l) { return [l, screenName(part(l).n) + ' · ' + (f === 'amt' ? dayText(l) : part(l).v)]; });
     return o + '<select class="bin" data-e="' + id + '" aria-label="' + (f === 'amt' ? 'Amount' : 'Rate') + ' from Globals">' + opts([['', 'Choose from Globals…']].concat(L), p ? cur : '') + '</select>';
   }
-  function edTotal() { var k = edKind(); return k === 'k' ? num('K:cont') : k === 'l' ? num('G:' + B.ed.id.replace('|', ':')) : num('g:' + B.ed.id.slice(1)); }
+  function edTotal() { if (!B.ed) return ''; var k = edKind(); return k === 'k' ? num('K:cont') : k === 'l' ? num('G:' + B.ed.id.replace('|', ':')) : num('g:' + B.ed.id.slice(1)); }
   function edErr() { return B.err ? '<div class="gerr" role="alert">' + esc(B.err) + '</div>' : ''; }
   function panel() {
     if (!B.ed) return ''; var k = edKind(), name = '', sub = '', h = '', p = B.ed.id.split('|');
@@ -276,6 +277,7 @@
     st.setProperty('--vt', Math.round(v.offsetTop) + 'px'); st.setProperty('--vh', Math.round(v.height) + 'px');
     var a = document.activeElement; if (B && B.ed && a && a.closest && a.closest('.edbody') && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
   }
+  var ALL = '<button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button>';
   function sheetHtml() {
     var loc = B.d.g.cur || 'LOCAL', h = '<div class="brow bhead"><span>CODE</span><span>DESCRIPTION</span><span>PHASE</span><span>AMOUNT</span><span>UNIT</span><span>X</span><span>RATE</span><span class="bn">SUB-TOTAL</span><span class="bn">TOTAL</span><span class="bn">' + esc(loc) + '</span><span>FRINGES</span><span>INCENTIVE</span></div>';
     SECS.forEach(function (s, i) {
@@ -287,7 +289,7 @@
     h += '<div class="bsp"></div>' + SECS.map(function (s, i) { return rec(esc(s), n('s:' + i, 'bt'), n('sl:' + i, 'bloc')); }).join('') +
       contRow() +
       rec('BUDGET TOTAL', n('T:total', 'bt'), n('TL:total', 'bloc'), 'big') + rec('Less anticipated incentives', n('T:less', 'bt'), n('TL:less', 'bloc'), 'inc') + rec('NET AFTER INCENTIVES', n('T:grand', 'bt'), n('TL:grand', 'bloc'), 'big');
-    return '<div class="btools"><button type="button" class="gback" id="bOpen">Open all</button><button type="button" class="gback" id="bClose">Close all</button><button type="button" class="gback" data-ap="print">🖨 Print or save as PDF</button></div>' +
+    return '<div class="btools">' + (touch() ? '' : ALL) + '<button type="button" class="gback" data-ap="print">🖨 Print or save as PDF</button></div>' +
       (phone() && B.d.canEdit ? '<div class="gp small">Tap a line with ✎\uFE0E to change it.</div>' : '') +
       '<div class="bsheet" id="bsheet" tabindex="0" aria-label="Budget sheet"><div class="bgrid">' + h + '</div></div>';
   }
@@ -313,7 +315,7 @@
     if (B.savedAt) return '<span class="gstat ok" role="status">✓ Saved at ' + esc(clock(B.savedAt)) + (B.savedNote ? '. ' + esc(B.savedNote) : '') + '</span>';
     return '<span class="gstat"></span>';
   }
-  function barHtml() { return '<div class="gbar">' + (B.err ? '<div class="gerr" role="alert">' + esc(B.err) + '</div>' : '') + statusHtml() + (B.d.canEdit ? '<button type="button" class="gsave" id="bSave"' + (dirty() ? '' : ' disabled') + '>' + (busy() && dirty() ? 'Save next' : 'Save budget') + '</button>' : '') + '</div>'; }
+  function barHtml() { return '<div class="gbar' + (touch() && B.tab === 'sheet' ? ' btouch' : '') + '">' + (touch() && B.tab === 'sheet' ? '<span class="ball">' + ALL + '</span>' : '') + (B.err ? '<div class="gerr" role="alert">' + esc(B.err) + '</div>' : '') + statusHtml() + (B.d.canEdit ? '<button type="button" class="gsave" id="bSave"' + (dirty() ? '' : ' disabled') + '>' + (busy() && dirty() ? 'Save next' : 'Save budget') + '</button>' : '') + '</div>'; }
   // ---- "+ Add a line" and taking an added line away (Change 641). The line goes into the budget and the cash flow together, or not at all. ----
   function lineHtmlBox() {
     var q = B.line, add = q.a === 'add';
@@ -434,8 +436,8 @@
       case 'edNo': edCancel(); break;
       case 'lnGo': lineGo(); break;
       case 'lnNo': B.line = null; paint(); break;
-      case 'bOpen': SECS.forEach(function (_, i) { B.open['s' + i] = true; B.cats[i].forEach(function (c) { B.open['c' + c.code] = B.open['x' + c.code] = true; c.groups.forEach(function (x) { B.open['g' + x.id] = true; }); }); }); paint(); break;
-      case 'bClose': B.open = {}; paint(); break;
+      case 'bOpen': SECS.forEach(function (_, i) { B.open['s' + i] = true; B.cats[i].forEach(function (c) { B.open['c' + c.code] = B.open['x' + c.code] = true; c.groups.forEach(function (x) { B.open['g' + x.id] = true; }); }); }); stay(); break;
+      case 'bClose': B.open = {}; paint(); toSheet(); break;
       case 'bSave': case 'bTry': save(); break;
       case 'bReload': reload(); break;
       case 'bRetry': open(host); break;
@@ -446,6 +448,15 @@
       case 'lvGo': var t2 = B.leave; B.leave = ''; B.leaveBusy = B.leaveSend = false; finish(t2); break;
     }
   }
+  // Open all: the row at the top stays where it is, although hundreds of lines appear above it. Close all: back to the top of the budget, never an empty part of the page.
+  function edge() { var s = document.getElementById('bsheet'), w = document.getElementById('bbarwrap'); return inner(s) ? s.getBoundingClientRect().top : w ? w.getBoundingClientRect().bottom : 0; }
+  function inner(s) { return !!s && s.scrollHeight > s.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(s).overflowY); }
+  function stay() {
+    var top = edge(), el = Array.from(host.querySelectorAll('.bsheet [data-o]')).filter(function (x) { return x.getBoundingClientRect().top >= top; })[0], k = el && el.getAttribute('data-o'), y = el && el.getBoundingClientRect().top; paint();
+    el = k && Array.from(host.querySelectorAll('.bsheet [data-o]')).filter(function (x) { return x.getAttribute('data-o') === k; })[0]; if (!el) return;
+    var d = el.getBoundingClientRect().top - y, s = document.getElementById('bsheet'); if (inner(s)) s.scrollTop += d; else if (d) window.scrollBy(0, d);
+  }
+  function toSheet() { var s = document.getElementById('bsheet'), w = document.getElementById('bbarwrap'); if (!s || !w) return; s.scrollTop = 0; var d = s.getBoundingClientRect().top - w.getBoundingClientRect().bottom - 8; if (d < 0) window.scrollBy(0, d); }
   function onChange(e) {
     var el = e.target, id = el.getAttribute('data-tier');
     if (el.hasAttribute('data-t')) return onTick(el);
@@ -490,10 +501,36 @@
   }
   function refreshAll(mine) { FxApi.budgetGet().then(function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; paint(); return; } FxApi.pre.put('budget', r); take(r); paint(); }); }
   function refresh() { var mine = B; return FxApi.budgetGet().then(function (r) { if (!r || !r.ok) { if (B && B === mine && B.settle) { B.settle = 0; B.savedNote = ''; if (B.d) numbers(); } return; } FxApi.pre.put('budget', r); if (B !== mine || !B || !B.d || B.sent) return; take(r); show(); }); }
+  // ---- Refresh (Change 682) ----
+  function running() { return !!B && !!(B.sent || B.line && B.line.busy || B.rv && B.rv.busy || B.apBusy); }
+  function groupKeys() { var n = {}, o = {}; Object.keys(B.groups || {}).forEach(function (id) { var g = B.groups[id], k = g.t + '|' + g.code; n[k] = (n[k] || 0) + 1; o[id] = k + '|' + n[k]; }); return o; }      // a sub-category by its code: its row moves when somebody adds a line
+  function renew() {                                     // get now, show only when the app says so: opened groups, tab, place and anything typed meanwhile stay
+    var mine = B; if (!B) return Promise.resolve({ ok: true });
+    if (B.d && B.tab === 'review') return AP.renew();
+    return Promise.all([FxApi.budgetGet(), FxApi.globalsGet()]).then(function (a) {
+      var r = a[0], g = a[1]; if (!r || !r.ok) return r; if (!g || !g.ok) return g;
+      if (B === mine && B.d && keys().some(function (k) { var p = k.split('|'), n; if (p[0] === 'k') return false; n = r.tabs[+p[0]].rows.filter(function (w) { return w.r === +p[1]; })[0]; return !n || n.c !== find(B.srv, +p[0], +p[1]).c; })) return { ok: false, error: 'Somebody added or removed a line while you were typing.' };
+      return { ok: true, apply: function () {
+        if (B !== mine || B.sent) return; FxApi.pre.put('budget', r); FxApi.pre.put('globals', g); if (!B.d) { open(host); return; }
+        var was = groupKeys(), op = B.open, ti = B.tier, now = {}; B.apMsg = B.apErr = B.apSent = ''; B.hist = null; take(r);
+        var ids = groupKeys(); Object.keys(ids).forEach(function (id) { now[ids[id]] = id; });
+        B.open = {}; Object.keys(op).forEach(function (k) { var m = /^([gfi])(\d+:\d+)$/.exec(k), n = m && now[was[m[2]]]; if (!m) B.open[k] = op[k]; else if (n) B.open[m[1] + n] = op[k]; });
+        B.tier = {}; Object.keys(ti).forEach(function (id) { if (now[was[id]]) B.tier[now[was[id]]] = ti[id]; });
+        show(); if (B.tab === 'info' && B.step === 6) AP.loadHist();
+      } };
+    });
+  }
+  var wantAt = null;                                     // a new version was loaded: the place from before
+  function keepAt() { if (!B || !B.d) return null; var s = document.getElementById('bsheet'), n = document.getElementById('apNote'); return { tab: B.tab, step: B.step, open: B.open, tier: B.tier, x: s ? s.scrollLeft : 0, y: s ? s.scrollTop : 0, note: n ? n.value : B.rv && B.rv.note || '', back: !!(B.rv && B.rv.back) }; }
+  function boxTo(w) { var s = document.getElementById('bsheet'); if (s) { s.scrollLeft = w.x; s.scrollTop = w.y; } }
+  function backTo(w) {
+    if (w.tab === 'review') { AP.open(); if (B.rv) { B.rv.note = w.note; B.rv.back = w.back; } var t = document.getElementById('apNote'); if (t) t.value = w.note; return; }
+    B.tab = w.tab === 'info' ? 'info' : 'sheet'; B.step = w.step || 0; B.open = w.open || B.open; B.tier = w.tier || {}; paint(); if (B.tab === 'info' && B.step === 6) AP.loadHist();
+  }
   function open(el) {
     host = el; B = { d: null, srv: null, edits: {}, base: {}, sent: null, again: false, fail: '', conflict: false, err: '', badKey: '', error: '', open: { s0: true, s1: true, s2: true, s3: true }, tier: {}, tab: "sheet", step: 0, bad: [], badSig: '', savedAt: null, savedNote: '', settle: 0, leave: '', after: '', leaveBusy: false, onLeave: null };
     wire();
-    var mine = B, t0 = Date.now(), first = function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; B.notAllowed = !!(r && r.notAllowed); paint(); return; } take(r); B.ms = Date.now() - t0; paint(); if (wantReview) { wantReview = false; AP.open(); } };
+    var mine = B, t0 = Date.now(), first = function (r) { if (B !== mine) return; if (!r || !r.ok) { B.error = (r && r.error) || 'The budget could not be loaded.'; B.notAllowed = !!(r && r.notAllowed); paint(); return; } take(r); B.ms = Date.now() - t0; paint(); if (wantReview) { wantReview = false; AP.open(); } else if (wantAt) backTo(wantAt); wantAt = null; };
     var g = FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }); if (g && g.then) g.then(function () { if (B === mine && B.d && B.tab === 'info') paint(); });
     var c = FxApi.pre.get('budget'); if (c) { first(c.v); if (Date.now() - (c.at || 0) > 15000) refresh(); return; }
     paint(); (FxApi.pre.pending('budget') || FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(first);
@@ -511,6 +548,6 @@
     if (B.sent) { B.leave = to; B.leaveBusy = true; B.onLeave = proceed; paint(); return false; }
     return true;
   }
-  window.FxBudget = { open: open, review: function () { if (B && B.d) AP.open(); else wantReview = true; }, rehost: function (el) { host = el; wire(); paint(); }, guard: guard, dirty: dirty, busy: busy, pending: pending, refresh: refresh, isOpen: function () { return !!B; }, close: function () { B = null; host = null; document.documentElement.classList.remove('edlock'); },
+  window.FxBudget = { running: running, renew: renew, keep: keepAt, scrollTo: boxTo, wantPlace: function (w) { wantAt = w; }, badBox: function () { return !!(B && B.badKey); }, reviewing: function () { return !!(B && B.d && B.tab === 'review'); }, open: open, review: function () { if (B && B.d) AP.open(); else wantReview = true; }, rehost: function (el) { host = el; wire(); paint(); }, guard: guard, dirty: dirty, busy: busy, pending: pending, refresh: refresh, isOpen: function () { return !!B; }, close: function () { B = null; host = null; document.documentElement.classList.remove('edlock'); },
     stepName: function () { return B ? (B.tab === 'info' ? 'General Info · ' + STEPS[B.step] : 'Budget') : ''; }, _state: function () { return B; } };
 })();

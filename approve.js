@@ -120,6 +120,11 @@
       var g = window.FxApi.pre.warm('globals', function () { return window.FxApi.globalsGet(); }); if (g && g.then) g.then(function () { if (H.B() === mine && mine.rv === v && mine.tab === 'review' && !v.busy) { keep(); H.paint(); } });
       return window.FxApi.budgetReview().then(function (r) { if (H.B() !== mine || mine.rv !== v) return; if (!r || !r.ok) v.fail = (r && r.error) || 'The numbers could not be loaded.'; else { keep(); took(r); } if (mine.tab === 'review') H.paint(); });
     }
+    // Refresh on the review page (Change 682): the same page with new numbers; a note being written stays
+    function renew() {
+      var mine = H.B(), v = mine.rv;
+      return window.FxApi.budgetReview().then(function (r) { if (!r || !r.ok) return r; return { ok: true, apply: function () { if (H.B() !== mine || mine.rv !== v || !v || v.busy) return; keep(); v.fail = v.err = ''; took(r); mine.hist = null; H.paint(); loadHist(); } }; });
+    }
     // leaving the review page while the budget can still be sent, or is being sent: never silently (Change 675)
     function unsent() { var B = H.B(), a = appr(), v = rv(); return a.send && (a.state === 'draft' || a.state === 'sentback') && (!v.busy || v.sending); }
     function leaving() { var B = H.B(); if (unsent()) { B.apMsg = 'Not sent. The Studio has not received this budget. Press Review and send when you are ready.'; B.apWarn = true; } }
@@ -176,7 +181,7 @@
       if ((q = a('data-apline'))) { q = q.split('|'); var g = B.groups[q[0]]; B.open['s' + g.t] = B.open['c' + g.cat] = B.open['g' + g.id] = true; leaving(); B.tab = 'sheet'; B.rv = null; H.paint(); var e = document.querySelector('[data-row="' + q[1] + '|' + q[2] + '"]'); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('apmark'); } return true; }
       return false;
     }
-    return { strip: strip, view: view, step: step, onClick: onClick, open: open, loadHist: loadHist, checks: checks, appr: appr, unsent: unsent, leaving: leaving, leaveBox: leaveBox };
+    return { renew: renew, strip: strip, view: view, step: step, onClick: onClick, open: open, loadHist: loadHist, checks: checks, appr: appr, unsent: unsent, leaving: leaving, leaveBox: leaveBox };
   }
   window.FxApprove = { make: make, words: words, when: when };
 })();

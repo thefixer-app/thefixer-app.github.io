@@ -129,6 +129,10 @@ var FxSupportUI = (function () {
       };
     });
   }
+  function renew() {                                     // Refresh (Change 682): the open list; the other one is asked again when it is opened
+    var shows = T.tab === 'shows';
+    return (shows ? FxApi.supportShows() : FxApi.problems()).then(function (r) { return r && r.ok ? { ok: true, apply: function () { T.err = ''; T.shows = shows ? r.shows : null; T.problems = shows ? null : r.problems; } } : r; });
+  }
   function reset() { T.shows = null; T.problems = null; T.err = ''; T.loading = false; T.picId = ''; T.mail = null; }
-  return { html: html, bind: bind, reset: reset };
+  return { html: html, bind: bind, reset: reset, renew: renew };
 })();

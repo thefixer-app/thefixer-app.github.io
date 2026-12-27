@@ -46,5 +46,5 @@
       w.done(r);
     });
   }
-  window.FxUnlock = { bar: bar, open: function (area, k, done) { W = { area: area, k: k || { budget: true }, done: done || function () {}, why: '' }; draw(); }, close: function () { W = null; draw(); }, _text: text };
+  window.FxUnlock = { bar: bar, open: function (area, k, done) { W = { area: area, k: k || { budget: true }, done: done || function () {}, why: '' }; draw(); }, close: function () { W = null; draw(); }, busy: function () { return !!(W && W.busy); }, _text: text };
 })();
