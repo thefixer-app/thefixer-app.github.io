@@ -42,6 +42,7 @@
       w.busy = false;
       if (!r || !r.ok) { w.err = (r && r.error) || 'It could not be unlocked. Try again.'; if (W === w) draw(); return; }
       if (W === w) { W = null; draw(); }
+      if (window.FxApp && FxApp.unlocked && (r.already ? w.area !== 'location' : (r.opened || []).some(function (x) { return /^budget/.test(x); }))) FxApp.unlocked();      // Home > Today follows at once (Change 684)
       if (FxApi.pre.forget) { FxApi.pre.forget('budget'); FxApi.pre.forget('globals'); }
       w.done(r);
     });

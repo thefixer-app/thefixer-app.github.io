@@ -7,12 +7,23 @@
     var d = /^\d{4}-\d{2}-\d{2}$/.test(t || '') ? new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) : new Date(t); if (!t || isNaN(d)) return '';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (clock && t.length > 10 ? ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
   }
+  function lastOne(l) { return 'Version ' + l.version + ' was approved' + (l.on ? ' on ' + when(l.on) : ''); }
   function words(a) {                                  // the status in plain words
     if (!a) return ''; var on = function (x) { return x.on ? ' (' + when(x.on) + ')' : ''; };
     if (a.state === 'approved') return 'Approved' + (a.version ? ', version ' + a.version : '') + on(a);
     if (a.state === 'waiting') return 'Waiting for approval since ' + when(a.at);
     if (a.state === 'sentback') return 'Sent back' + (a.byName ? ' by ' + a.byName : '') + (a.note ? ': “' + a.note + '”' : '');
-    return 'Draft' + (a.last ? '. Version ' + a.last.version + ' was approved' + (a.last.on ? ' on ' + when(a.last.on) : '') : '');
+    return 'Draft' + (a.last ? '. ' + lastOne(a.last) : '');
+  }
+
+  // Home > Today (Change 684): the budget as one thing to do. group: you, studio (wait for it), lp (with the line producer) or done. studio = the person is the Studio. Plain text: whoever shows it escapes it.
+  function todo(a, studio) {
+    a = a || { state: 'draft' }; var by = a.byName || '', at = when(a.at, true);
+    if (a.state === 'approved') return { group: 'done', head: 'Budget: approved', text: [a.version ? 'Version ' + a.version : '', when(a.on)].filter(Boolean).join(', ') + (a.version || a.on ? '.' : ''), btn: 'See the budget' };
+    if (a.state === 'waiting') return { group: studio ? 'you' : 'studio', head: 'Budget: waiting for approval', text: 'Sent' + (at ? ' ' + at : '') + (by ? ' by ' + by : '') + '.' + (studio ? '' : ' Nothing to do. You can take it back to change it.'), btn: 'See the budget' };
+    if (a.state === 'sentback') return { group: studio ? 'lp' : 'you', head: 'Budget: sent back', text: [by ? 'By ' + by : '', at].filter(Boolean).join(', ') + (by || at ? '.' : ''), note: a.note || '', btn: studio ? 'See the budget' : 'Fix the budget' };
+    if (a.last) return { group: studio ? 'lp' : 'you', head: 'Budget: open for changes', text: lastOne(a.last) + '. ' + (studio ? 'The line producer sends it again when it is done.' : 'Send it again when you are done.'), btn: studio ? 'See the budget' : 'Open the budget' };
+    return { group: studio ? 'lp' : 'you', head: 'Budget: not sent yet', text: studio ? 'You get it here when the line producer sends it.' : 'The Studio gets it when you send it.', btn: studio ? 'See the budget' : 'Open the budget' };
   }
 
   function make(H) {
@@ -170,7 +181,7 @@
       if (k === 'take') {
         if (B.tab === 'review') return go('Taking it back…', function () { return A.takeBackBudget(); }, '✓ Taken back. It is a draft again.', 'draft');
         if (B.apBusy) return; var mine = B; B.apBusy = 'Taking it back…'; B.apMsg = B.apErr = B.apSent = ''; H.paint();
-        A.takeBackBudget().then(function (r) { mine.apBusy = ''; if (H.B() !== mine) { A.pre.forget('budget'); return; } if (r && r.ok) { setAppr(r.appr); mine.apMsg = '✓ Taken back. You can change it again.'; mine.hist = null; if (mine.d) mine.d.canEdit = mine.srv.canEdit = !mine.d.viewOnly; } else { mine.apErr = (r && r.error) || 'That did not work. Try again.'; if (r && r.appr) setAppr(r.appr); } H.paint(); loadHist(); H.refresh(); });
+        A.takeBackBudget().then(function (r) { mine.apBusy = ''; if (H.B() !== mine) { A.pre.forget('budget'); A.pre.forget('globals'); if (r && r.ok && window.FxApp && window.FxApp.budget) window.FxApp.budget(r.appr); return; } if (r && r.ok) { setAppr(r.appr); mine.apMsg = '✓ Taken back. You can change it again.'; mine.hist = null; if (mine.d) mine.d.canEdit = mine.srv.canEdit = !mine.d.viewOnly; } else { mine.apErr = (r && r.error) || 'That did not work. Try again.'; if (r && r.appr) setAppr(r.appr); } H.paint(); loadHist(); H.refresh(); });
       }
     }
     function onClick(el) {                             // true = it was ours
@@ -183,5 +194,5 @@
     }
     return { renew: renew, strip: strip, view: view, step: step, onClick: onClick, open: open, loadHist: loadHist, checks: checks, appr: appr, unsent: unsent, leaving: leaving, leaveBox: leaveBox };
   }
-  window.FxApprove = { make: make, words: words, when: when };
+  window.FxApprove = { make: make, words: words, when: when, todo: todo };
 })();

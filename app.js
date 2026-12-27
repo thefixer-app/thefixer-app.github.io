@@ -245,18 +245,39 @@
   }
 
   function homeHtml(ph) {
-    var tabs = [['start', 'Start here'], ['today', 'Today'], ['overview', 'Overview']];
+    var T = todayList(), mine = T.filter(function (x) { return x.group === 'you'; }).length;
+    var tabs = [['start', 'Start here'], ['today', 'Today' + (mine ? ' · ' + mine : '')], ['overview', 'Overview']];
     var h = '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     var phone = window.FxInstall ? FxInstall.phoneBox() : '';
     if (S.tab === 'start') return h + startHtml() + phone;
-    if (S.tab === 'today') return h + '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span><button class="obtn" style="align-self:flex-start" data-tab="start">← Back to Start here</button></div>' + phone;
+    if (S.tab === 'today') return h + todayHtml(T) + phone;
     return h + overviewHtml(ph) + phone;
+  }
+
+  // ---------- Today (Change 684): what needs this person first, then what waits for somebody else. All of it comes with `me`; nothing extra is asked. ----------
+  function todayList() {
+    if (S.stale || !S.data || !allowed('Budget') || !/^(lp|studio)$/i.test(S.data.user.role || '')) return [];
+    var studio = /^studio$/i.test(S.data.user.role), W = waits(), title = (S.data.show.title || 'This movie').toUpperCase();
+    var L = W.map(function (w, i) { var o = FxApprove.todo({ state: 'waiting', at: w.at, byName: w.byName }, true); o.title = (w.title || (w.own ? title : 'A show')).toUpperCase(); o.wait = i; o.btn = 'Review it'; return o; });
+    if (!W.some(function (w) { return w.own; })) { var b = FxApprove.todo(S.data.budget, studio); if (studio) b.title = title; L.push(b); }      // the same budget is never listed twice
+    return L;
+  }
+  function todayHtml(L) {
+    var back = '<button class="obtn tdback" data-tab="start">← Back to Start here</button>';
+    if (S.stale) return '<div class="box"><span class="h">' + (S.refreshFail ? 'The budget status is not known yet' : 'Checking the budget…') + '</span>' + (S.refreshFail ? '<span class="sub">Press Try again above.</span>' : '') + back + '</div>';
+    if (!L.length) return '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span>' + back + '</div>';
+    return '<div class="col today">' + [['you', 'YOUR TURN'], ['studio', 'WAITING FOR THE STUDIO'], ['lp', 'WITH THE LINE PRODUCER'], ['done', 'DONE']].map(function (g) {
+      var M = L.filter(function (x) { return x.group === g[0]; }); if (!M.length) return '';
+      return '<section class="tdgrp td-' + g[0] + '"><h2>' + g[1] + '</h2>' + M.map(function (x) {
+        return '<div class="step tdcard"><div class="t">' + (x.title ? '<span class="tdshow">' + esc(x.title) + '</span>' : '') + '<span class="n">' + esc(x.head) + '</span>' + (x.text ? '<span class="d">' + esc(x.text) + '</span>' : '') + (x.note ? '<span class="tdnote">“' + esc(x.note) + '”</span>' : '') + '</div>' +
+          '<button class="obtn" ' + (x.wait === undefined ? 'data-go="Budget"' : 'data-wait="' + x.wait + '"') + '>' + esc(x.btn) + '</button></div>'; }).join('') + '</section>'; }).join('') + back + '</div>';
   }
 
   function startHtml() {
     var d = S.data, steps = d.steps.filter(allowed), done = (d.progress || []).filter(allowed);
     var bw = d.budget && window.FxApprove ? FxApprove.words(d.budget) : '';
-    var next = steps.findIndex(function (x) { return done.indexOf(x) < 0; });
+    var bs = !S.stale && d.budget ? d.budget.state : '';      // while the saved copy shows, the status is not known
+    var next = steps.findIndex(function (x) { return done.indexOf(x) < 0 && !(x === 'Budget' && bs === 'waiting'); }); if (S.stale && steps[next] === 'Budget') next = -1;
     var none = done.length === 0, left = steps.filter(function (x) { return done.indexOf(x) < 0; }).length;
     return '<div class="col">' + waitingHtml() + '<div class="hero"><div class="t"><span class="kick">START HERE</span>' +
       '<span class="head">' + (none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
@@ -267,13 +288,20 @@
         var isDone = done.indexOf(x) >= 0, isNext = n === next;
         return '<div class="step"><span class="mark' + (isDone ? ' done' : isNext ? ' next' : '') + '">' + (isDone ? '✓' : n + 1) + '</span>' +
           '<div class="t"><span class="n">' + ONE[x][0] + ' ' + esc(x) + '</span><span class="d">' + esc(ONE[x][1]) + '</span>' + (x === 'Budget' && bw ? '<span class="bst' + (d.budget.state === 'approved' ? ' yes' : d.budget.state === 'sentback' ? ' back' : '') + '">' + esc(bw) + '</span>' : '') + '</div>' +
-          '<button class="obtn" data-go="' + esc(x) + '">' + (isDone ? 'Open again' : isNext ? 'Start here →' : 'Open') + '</button></div>';
+          '<button class="obtn" data-go="' + esc(x) + '">' + (x === 'Budget' && (bs === 'waiting' || bs === 'approved') ? 'See it' : x === 'Budget' && bs === 'sentback' ? 'Fix it' : isDone ? 'Open again' : isNext ? 'Start here →' : 'Open') + '</button></div>';
       }).join('') + '</div>';
   }
 
   // the Studio's Home: budgets that wait for an answer, of the shows it can open
+  // The open movie's own budget follows its own status, which is the newer one when it was just sent or answered on this device.
+  function waits() {
+    if (S.support || S.stale || !S.data) return [];
+    var b = S.data.budget, L = (S.data.waiting || []).filter(function (w) { return !w.own || !b || b.state === 'waiting'; });
+    if (b && b.state === 'waiting' && /^studio$/i.test(S.data.user.role || '') && !L.some(function (w) { return w.own; })) L = [{ own: true, title: S.data.show.title, at: b.at, byName: b.byName }].concat(L);
+    return L;
+  }
   function waitingHtml() {
-    var L = S.support ? [] : (S.data.waiting || []); if (!L.length) return '';
+    var L = waits(); if (!L.length) return '';
     return '<div class="homewait" id="homeWait"><strong>Waiting for approval</strong>' + L.map(function (w, i) { return '<div><span>' + esc((w.title || 'A show').toUpperCase()) + ' · budget' + (w.byName ? ' · sent by ' + esc(w.byName) : '') + (w.at ? ' · ' + esc(FxApprove.when(w.at)) : '') + '</span><button class="obtn" data-wait="' + i + '">Review it</button></div>'; }).join('') + '</div>';
   }
   function openWaiting(w) { FxBudget.review(); if (w.own) go('Budget'); else enterSupport(w.show, w.as, 'Budget'); }
@@ -332,7 +360,7 @@
 
   function bindShell() {
     $app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-go')); }; });
-    $app.querySelectorAll('[data-wait]').forEach(function (b) { b.onclick = function () { openWaiting(S.data.waiting[+b.getAttribute('data-wait')]); }; });
+    $app.querySelectorAll('[data-wait]').forEach(function (b) { b.onclick = function () { openWaiting(waits()[+b.getAttribute('data-wait')]); }; });
     $app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute('data-tab'); render(); }; });
     $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -477,8 +505,12 @@
     if (!S.data || !a) return; S.data.budget = a; S.data.progress = (S.data.progress || []).filter(function (x) { return x !== 'Budget'; }); if (a.state === 'approved') S.data.progress.push('Budget');
     if (S.data.waiting && !S.support && a.state !== 'waiting') S.data.waiting = S.data.waiting.filter(function (w) { return !w.own; });
     if (S.support && S.home && S.home.waiting && a.state !== 'waiting') S.home.waiting = S.home.waiting.filter(function (w) { return w.show !== S.support.show; });
+    if (S.support && S.home && S.support.movie && S.support.movie === FxApi.movie()) { S.home.budget = a; S.home.progress = (S.home.progress || []).filter(function (x) { return x !== 'Budget'; }).concat(a.state === 'approved' ? ['Budget'] : []); }      // Support on the Studio person's own open movie
     if (!S.support && !S.stale) FxApi.home.put(S.data);
   }
+  // From the Budget page, the review and Unlock: also when the person is back on Home before the answer comes (Change 684)
+  function budgetTold(a) { budgetNow(a); if (S.view === 'app' && S.screen === 'home') redraw(); }
+  function unlockedNow() { var b = S.data && S.data.budget; if (b && b.state === 'approved') budgetTold({ state: 'draft', version: 0, last: b.last || (b.version ? { version: b.version, on: b.on } : undefined) }); }
   function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); }
   function fromHash() {
     var x = ''; try { x = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
@@ -503,7 +535,8 @@
 
   // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
   function warm() { if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }).then(function () {          // then the budget, for the people who may see it
-    if (S.data && !S.stale && /^(lp|studio)$/i.test(S.data.user.role || '') && FxApi.budgetGet) FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); }); }); }
+    if (S.data && !S.stale && /^(lp|studio)$/i.test(S.data.user.role || '') && FxApi.budgetGet) {
+      var d = S.data; Promise.resolve(FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(function (r) { if (S.data === d && !d.budget && r && r.ok && r.appr) budgetTold(r.appr); }); } }); }      // a show without a status row: this answer comes anyway and knows better (Change 684)
 
   // ---------- Studio support ----------
   var fixTimer = null;
@@ -528,7 +561,7 @@
       if (!r.ok) { FxApi.setSupport(null); S.support = null; S.view = 'app'; render(); alert(r.error || 'Could not open that show.'); return; }
       if (!S.support) S.home = keep;
       if (r.me) S.me = r.me;
-      S.support = { show: show, as: email, name: r.user.name, fixUntil: r.support ? r.support.fixUntil : 0 };
+      S.support = { show: show, as: email, name: r.user.name, movie: r.support ? r.support.movie : '', fixUntil: r.support ? r.support.fixUntil : 0 };
       S.data = { user: r.user, show: r.show, progress: r.progress || [], steps: r.steps, realRole: 'Studio', budget: r.budget };
       S.view = 'app'; S.tab = 'start'; S.screen = ONE[screen] && screen !== 'Support' ? screen : 'home';
       if (window.FxGlobals && S.screen === 'Globals' && step) FxGlobals.wantStep(step);
@@ -635,5 +668,5 @@
   function start() { takeLink(); takePlace(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
   if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
-  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetNow, refresh: refreshNow, leave: function (to) { go(to); } };
+  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetTold, unlocked: unlockedNow, refresh: refreshNow, leave: function (to) { go(to); } };
 })();
