@@ -33,10 +33,11 @@ nav.menu{flex:1 1 240px;max-width:280px;background:var(--nav);padding:32px 16px;
 .divider{height:1px;margin:18px 12px;background:var(--line)}
 .grp{font-size:11px;font-weight:700;letter-spacing:.18em;opacity:.55;padding:30px 12px 6px}
 main{flex:999 1 560px;min-width:0;padding:40px 56px;display:flex;flex-direction:column;gap:32px}
-.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:baseline}
-.date{font-size:22px;font-weight:700}
-.toprt{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
-.phase{font-size:15px;opacity:.75;white-space:nowrap}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start}
+.toplt{display:flex;flex-direction:column;gap:2px;flex:none;max-width:100%;padding-top:8px}
+.date{font-size:22px;line-height:28px;font-weight:700}
+.toprt{display:flex;flex:0 1 auto;gap:12px;align-items:center;justify-content:flex-end}
+.phase{font-size:15px;line-height:20px;opacity:.75}
 .pill{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
 .tabs{display:flex;gap:6px;padding:6px;border-radius:14px;background:rgba(255,255,255,.06);align-self:flex-start}
 .tab{border:0;border-radius:10px;padding:10px 22px;font-size:16px;font-weight:700;background:transparent;color:var(--text)}
@@ -364,10 +365,13 @@ main .phonebox{flex-direction:row;flex-wrap:wrap;align-items:center;justify-cont
 .mvlist{display:flex;flex-direction:column;gap:14px;width:100%}.mvbtn{width:100%;min-height:72px;font-size:22px;white-space:normal;overflow-wrap:anywhere}
 .gdlg.mvmail{max-width:720px;width:100%;max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box}.mvmail iframe{width:100%;height:52vh;border:0;border-radius:12px;background:#dbe6f0}.mvmail .gdbtn{flex-wrap:wrap}
 .mvmail .gok:empty{display:none}
-@media (max-width:700px){.toprt .mebtn,.toprt .rfbtn{display:none}}
+@media (max-width:700px){.toprt{display:none}.toplt{flex:1 1 auto;padding-top:0}}
 /* Change 682: who is signed in, Profile, Refresh, and Open all / Close all in the bar that stays */
 .nosplash #splash{display:none}
-.toprt{min-width:0}.rfbtn{white-space:nowrap}.rfic{display:inline-block;font-weight:700}.rfbtn[aria-busy=true] .rfic{animation:fxspin .9s linear infinite}
+/* Refresh is a round button with the symbol only, as high as Profile (Change 688) */
+.toprt{min-width:0}.rfic{display:inline-block;vertical-align:-4px;flex:none}.toprt .rfbtn{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text)}.toprt .mebtn{height:44px}.rfbtn{display:inline-flex;align-items:center;justify-content:center}.phbar .rfbtn{padding:0}
+@media (min-width:701px) and (max-width:980px){.toprt .mebtn{flex:none;width:44px;padding:0;justify-content:center}.toprt .mename{display:none}.toplt .date{font-size:20px}}
+.rfbtn[aria-busy=true] .rfic{animation:fxspin .9s linear infinite}
 .mebtn{display:inline-flex;align-items:center;gap:10px;min-width:0;max-width:100%;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:4px 14px 4px 4px;font-weight:700;font-size:14px;text-align:left}
 .mename{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(320px,50vw)}
 .mebadge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--acc);color:var(--acctext);font-size:14px;font-weight:800;letter-spacing:.02em}.mebadge.big{width:48px;height:48px;font-size:19px}
@@ -384,7 +388,7 @@ main .phonebox{flex-direction:row;flex-wrap:wrap;align-items:center;justify-cont
 @media (pointer:coarse){.bsheet{overscroll-behavior:auto}}
 .btouch .ball{display:flex;gap:8px;margin-right:auto}.btouch .gback,.btouch .gsave{min-height:42px;font-size:14px;padding:6px 12px}.btouch .gstat{margin-right:0}.btouch .gstat:empty{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){.btouch{gap:8px}.btouch .gstat,.btouch .gerr{order:2;flex:1 1 100%}}
-@media (min-width:701px) and (max-height:500px) and (pointer:coarse){main>.top{position:sticky;top:var(--sup,0px);z-index:45;background:var(--bg);padding:4px 0;flex-wrap:nowrap;justify-content:flex-end}main>.top .date,main>.top .phase{display:none}.toprt{flex-wrap:nowrap}.bbar,.insup .bbar{top:calc(var(--sup,0px) + 50px)}main{padding-top:8px}}
+@media (min-width:701px) and (max-height:500px) and (pointer:coarse){main>.top{position:sticky;top:var(--sup,0px);z-index:45;background:var(--bg);padding:4px 0;flex-wrap:nowrap;justify-content:flex-end}main>.top .toplt{display:none}.toprt{flex-wrap:nowrap}.bbar,.insup .bbar{top:calc(var(--sup,0px) + 50px)}main{padding-top:8px}}
 
 /* Home > Today (Change 684) */
 .today{gap:20px}.tdgrp{display:flex;flex-direction:column;gap:10px}.tdgrp h2{margin:0;font-size:13px;letter-spacing:.18em;font-weight:800;opacity:.8}

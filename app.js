@@ -238,8 +238,8 @@
       '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div>' + refreshBtn('Ph') + meBtn('Ph') + '</div>' +
       navHtml() +
       '<main>' + staleBarHtml() +
-      '<div class="top"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span>' +
-      '<span class="toprt"><span class="phase">' + esc(ph.text) + '</span>' + refreshBtn('Top') + meBtn('Top') + '</span></div>' +
+      '<div class="top"><div class="toplt"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span><span class="phase">' + esc(ph.text) + '</span></div>' +
+      '<span class="toprt">' + refreshBtn('Top') + meBtn('Top') + '</span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
       '</main>' + tourHtml() + '</div>';
   }
@@ -381,7 +381,9 @@
     var u = me(), t = [u.name || u.email || 'Profile', roleWord(u.role)].filter(Boolean).join(' · ');
     return '<button type="button" class="mebtn" id="me' + k + '" aria-haspopup="dialog" aria-label="Profile: ' + esc(t) + '"><span class="mebadge" aria-hidden="true">' + esc(initials(u)) + '</span>' + (k === 'Top' ? '<span class="mename">' + esc(t) + '</span>' : '') + '</button>';
   }
-  function refreshBtn(k) { return '<button type="button" class="' + (k === 'Top' ? 'pill ' : '') + 'rfbtn" id="rf' + k + '" aria-label="Refresh"><span class="rfic" aria-hidden="true">↻\uFE0E</span>' + (k === 'Top' ? ' Refresh' : '') + '</button>'; }
+  // The Refresh symbol is a drawing, not a text character: the same on every device (Change 688). In the top bar it stands alone; inside Profile it keeps its word.
+  var RFIC = '<svg class="rfic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.7"/><path d="M20 3.6v5.1h-5.1"/></svg>';
+  function refreshBtn(k) { return '<button type="button" class="rfbtn" id="rf' + k + '" aria-label="Refresh"' + (k === 'Top' ? ' title="Refresh"' : '') + ' aria-busy="' + turning() + '">' + RFIC + '</button>'; }
   var prof = null;                                       // the open Profile; it lives beside #app, so a redraw underneath does not touch it
   function openProfile() { if (S.view !== 'app' || !S.data) return; closeProfile(); prof = document.createElement('div'); prof.id = 'fxprof'; prof.className = 'mewrap'; document.body.appendChild(prof); drawProfile(); prof.querySelector('#pfX').focus(); }
   function closeProfile(back) { if (!prof) return; prof.remove(); prof = null; if (back) { var b = ['meTop', 'mePh'].map(function (i) { return document.getElementById(i); }).filter(function (e) { return e && e.offsetWidth; })[0]; if (b) b.focus({ preventScroll: true }); } }
@@ -392,7 +394,7 @@
     prof.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Profile"><div class="mehead"><span class="mebadge big" aria-hidden="true">' + esc(initials(u)) + '</span><strong>Profile</strong><button type="button" id="pfX" class="mex" aria-label="Close Profile">✕</button></div>' +
       row('Name', u.name || wait) + row('Email', u.email || wait) + row('Role on this movie', roleWord(u.role) || wait) +
       (canSwitch() ? '<label class="merow"><span>Movie</span><select id="pfMovie">' + S.movies.map(function (m, i) { return '<option value="' + i + '"' + (m.key === FxApi.movie() ? ' selected' : '') + '>' + esc((m.title || 'Untitled movie').toUpperCase()) + '</option>'; }).join('') + '</select></label>' : row('Movie', title)) +
-      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">↻\uFE0E Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">' + RFIC + ' Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
     var on = function (id, fn) { document.getElementById(id).onclick = fn; };
     on('pfX', function () { closeProfile(true); }); on('pfRf', function () { closeProfile(true); refreshNow(); }); on('out', function () { closeProfile(); leaveScreen('signout', signOut); });
     var mv = document.getElementById('pfMovie'); if (mv) mv.onchange = function () { var k = S.movies[+mv.value].key; closeProfile(); if (k !== FxApi.movie()) leaveScreen('movies', function () { openMovie(k); }); };      // Profile is drawn new the next time, so after "Stay here" it shows the movie that is really open
@@ -422,11 +424,12 @@
   }
   function updated() { S.updated = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); say('ok', '✓ Updated at ' + S.updated); drawProfile(); }
   function endRefresh() { if (RF) { RF = null; hush(); } rfButtons(); }
-  function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(!!RF)); }); }
+  function turning() { return !!(RF || S.stale && S.wantNote); }      // a Refresh pressed during the first load counts too
+  function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(turning())); }); }
   function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy()); }
   function refreshNow() {
     if (RF || S.view !== 'app' || !S.data) return;
-    if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); return; }      // the first load is still on its way: that is the refresh
+    if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); rfButtons(); return; }      // the first load is still on its way: that is the refresh
     if (running()) { say('wait', 'Something is still being saved or sent. Wait until it is finished, then press Refresh.'); return; }
     if (S.screen === 'Budget' && FxBudget.badBox && FxBudget.badBox()) { say('wait', 'One box holds something that does not work. Correct it first, then press Refresh.'); return; }
     if (S.screen === 'Budget' && FxBudget.reviewing && FxBudget.reviewing()) { doRefresh(); return; }      // the review page stays open, with its note: nothing is left, so nothing is asked
