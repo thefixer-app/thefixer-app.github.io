@@ -443,7 +443,10 @@
       mine.end = setTimeout(function () { fail('The Fixer takes too long to answer.'); }, 100000);
       FxApi.checkNew(true).then(function (v) {
         if (off()) return;
-        if (v && !unsaved()) { clearTimeout(mine.end); keepPlace(); location.reload(); return; }
+        if (v && Number(v) > tried() && !unsaved() && !running()) return prepare(Number(v)).then(function (ok) { if (off()) return; if (ok && !unsaved() && !running() && tried(v)) { clearTimeout(mine.end); loadNew(); return; } return part2(); });
+        return part2();
+      }).catch(function (e) { clearTimeout(mine.end); fail('Something went wrong on this page.'); if (window.console) console.warn(e); });
+      function part2() {
         var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : Promise.resolve({ ok: true });
         return Promise.all([FxApi.me(), FxApi.showRefresh(), part]).then(function (a) {
           clearTimeout(mine.end); if (off()) return;
@@ -458,7 +461,7 @@
           if (!allowed(S.screen)) go('home', false, true); else redraw();
           updated(); warm();
         });
-      }).catch(function (e) { clearTimeout(mine.end); fail('Something went wrong on this page.'); if (window.console) console.warn(e); });
+      }
     };
     go1();
   }
@@ -651,33 +654,90 @@
     });
   }
 
-  // ---------- a new version while the page is open: say so, but never while something is unsaved ----------
+  // ---------- a newer version loads by itself, as soon as nothing can be lost (Change 687) ----------
   function unsaved() { return [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
-  var newV = '';
-  function newBar() {
-    var b = document.getElementById('newver'), show = !!newV && !unsaved();
-    if (show && !b) {
-      b = document.createElement('div'); b.id = 'newver'; b.className = 'newver'; b.setAttribute('role', 'status');
-      b.innerHTML = '<span>A new version is ready.</span><button type="button">Refresh</button>';
-      b.querySelector('button').onclick = function () { if (!unsaved()) { keepPlace(); location.reload(); } };
-      document.body.appendChild(b);
-    } else if (!show && b) b.remove();
+  var UPD = 'fx_upd', newV = 0, ready = 0, preparing = 0, noPrep = {}, nextPrep = 0, blockedAt = 0, lastBlock = 0, touchAt = 0, loading = false, SW = typeof navigator !== 'undefined' && navigator.serviceWorker || null;
+  var APPV = Number(FxApi.version);
+  document.addEventListener('pointerdown', function () { touchAt = Date.now(); }, true); document.addEventListener('keydown', function () { touchAt = Date.now(); }, true);
+  // Which version this window already loaded by itself. Only one try per version, so it can never go round and round.
+  function tried(v) { if (v) { try { sessionStorage.setItem(UPD, String(v)); return sessionStorage.getItem(UPD) === String(v); } catch (e) { return false; } } try { return Number(sessionStorage.getItem(UPD)) || 0; } catch (e) { return Infinity; } }
+  // Why a reload would lose something now ('' = it is safe), in the words of the notice.
+  function why() {
+    if (unsaved()) return 'Save your changes first.';
+    if (running() || FxApi.working && FxApi.working()) return 'Something is still being saved or sent.';
+    if (S.view === 'code') return 'Finish signing in first.';
+    if (window.FxInstall && FxInstall.state && FxInstall.state() === 'asking') return 'Finish installing first.';
+    if (document.querySelector('[role="dialog"],#fxprint')) return 'Close the open window first.';
+    var a = document.activeElement, box = function (e) { return !!e && (/^(TEXTAREA|SELECT)$/.test(e.tagName) || e.tagName === 'INPUT' && !/^(checkbox|radio|button|submit)$/.test(e.type)); };
+    if (box(a) && Date.now() - touchAt < 60000) return 'Finish typing first.';
+    if (Array.prototype.some.call(document.querySelectorAll('textarea,#email'), function (e) { return e.tagName === 'TEXTAREA' ? !!e.value.trim() : e.value !== e.defaultValue; })) return 'Finish typing first.';
+    return '';
   }
-  FxApi.onNewVersion(function (v) { newV = v; newBar(); setInterval(newBar, 1000); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) FxApi.checkNew(); });
+  // All files of the new version are loaded and checked first; the reload then takes a moment and cannot end half old, half new.
+  // Never reload within 3 seconds of a change of worker (the one from before 687 is replaced once): Chrome can lose such a reload.
+  var swapAt = 0;
+  function calm(ok) { var ms = swapAt + 3000 - Date.now(); return ms > 0 ? new Promise(function (r) { setTimeout(function () { r(ok); }, ms); }) : ok; }
+  function prepare(v) {
+    if (!SW || !SW.controller || !window.FxFiles || !window.caches) return Promise.resolve(true).then(calm);
+    return FxFiles.late(FxFiles.prepare(v), 120000).then(calm, function () { return false; });
+  }
+  // The page keeps running until the new one arrives. If it does not arrive, ask again.
+  function loadNew() { if (loading) return; loading = true; keepPlace(); var n = 0; location.reload(); var t = setInterval(function () { if (++n > 3) { clearInterval(t); loading = false; return; } keepPlace(); location.reload(); }, 12000); }
+  function tellOld(v, what) {      // once per version and window
+    var k = UPD + '_told'; try { if (sessionStorage.getItem(k) === String(v)) return; sessionStorage.setItem(k, String(v)); } catch (e) { return; }
+    FxApi.tellUpdate({ message: 'The app did not update by itself', detail: 'page=' + APPV + ' new=' + v + ' ' + what });
+  }
+  function newBar(on, text) {
+    var b = document.getElementById('newver');
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('div'); b.id = 'newver'; b.className = 'newver'; b.setAttribute('role', 'status');
+      b.innerHTML = '<span>A new version is ready.</span><button type="button">Refresh</button>'; document.body.appendChild(b);
+      b.querySelector('button').onclick = function () {
+        var y = why(); if (y) { newBar(true, y + ' Then press Refresh, or wait: it loads by itself.'); b.until = Date.now() + 6000; return; }
+        var v = newV; newBar(true, 'Loading the new version…'); b.until = Date.now() + 125000; prepare(v).then(function (ok) { b.until = 0; if (why()) return; if (ok) { tried(v); loadNew(); } else { newBar(true, 'Not loaded. Check your internet and try again.'); b.until = Date.now() + 6000; } });
+      };
+    }
+    var s = b.querySelector('span'), x = text || (b.until > Date.now() ? s.textContent : 'A new version is ready.'); if (s.textContent !== x) s.textContent = x;
+  }
+  function step() {
+    if (!newV || loading) return;
+    var y = why(), now = Date.now(); if (y) lastBlock = now;
+    if (tried() >= newV) { newBar(true); return; }                              // it was loaded once and the page is still old: say so, never again by itself
+    if (ready < newV) {
+      if (!preparing && now >= nextPrep) {
+        var v = preparing = newV;
+        prepare(v).then(function (ok) { preparing = 0; if (ok) { ready = v; step(); return; } noPrep[v] = (noPrep[v] || 0) + 1; nextPrep = Date.now() + (noPrep[v] < 4 ? 10000 : 60000); if (noPrep[v] === 3) tellOld(v, 'files not complete'); });
+      }
+      if (y || noPrep[newV]) { blockedAt = blockedAt || now; if (now - blockedAt > 1500) newBar(true); } else { blockedAt = 0; newBar(false); }
+      return;
+    }
+    if (y) { blockedAt = blockedAt || now; if (now - blockedAt > 1500) newBar(true); return; }
+    blockedAt = 0;
+    if (now - lastBlock < 1200 || now - touchAt < 700) return;      // a save that just ended may start the next one; never under a finger
+    if (tried(newV)) loadNew(); else newBar(true);
+  }
+  function newer(v) { v = Number(v); if (!(v > APPV) || v <= newV) return; var first = !newV; newV = v; noPrep[v] = 0; nextPrep = 0; if (first) setInterval(step, 500); step(); }
+  FxApi.onNewVersion(newer);
+  // When to ask: at the start, when the app comes back to the front, when the internet is back, after signing in and after an answer from a newer back end (api.js), and every 10 minutes.
+  var ask = function () { if (!document.hidden) FxApi.checkNew(); };
+  document.addEventListener('visibilitychange', ask);
+  ['focus', 'pageshow', 'online'].forEach(function (n) { window.addEventListener(n, function (e) { if (n === 'pageshow' && !e.persisted) return; ask(); }); });
+  setInterval(function () { if (!document.hidden && FxApi.checkedAt && Date.now() - FxApi.checkedAt() > 600000) FxApi.checkNew(false, 60000); }, 30000);
 
   // Splash is removed after it finishes (2.9 s).
   setTimeout(function () { var s = document.getElementById('splash'); if (s) s.remove(); }, 3000);
-  if ('serviceWorker' in navigator) {
-    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.register('sw.js?v=' + FxApi.version).then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); }).catch(function () {});
-    // A new version took over: reload once so the page is not left running old files (never while there are unsaved Globals).
-    navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (!hadController || reloaded) return;
-      if (unsaved()) return;                    // the notice below asks for a refresh once everything is saved
-      reloaded = true; keepPlace(); location.reload();
-    });
+  if (SW) {
+    SW.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+    SW.addEventListener('controllerchange', function () { swapAt = Date.now(); });
+    // The set of this version, for opening without internet; older sets go.
+    if (window.FxFiles && window.caches) FxFiles.prepare(APPV).then(function () { return FxFiles.tidy(APPV); }).catch(function () {});
   }
+  // Tell the other windows of the app on this device which version there is.
+  try { if (!(Number(localStorage.getItem('fx_ver')) >= APPV)) localStorage.setItem('fx_ver', String(APPV)); } catch (e) {}
+  window.addEventListener('storage', function (e) { if (e.key === 'fx_ver') newer(e.newValue); });
+  if (tried() > APPV && tried() !== Infinity) { newer(tried()); tellOld(tried(), 'after one reload'); }
+  FxApi.checkNew(true);
   // Signed in: draw the loading screen (or the saved Home) BEFORE asking the back end, so the page is never blank.
   function start() { takeLink(); takePlace(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
   if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();

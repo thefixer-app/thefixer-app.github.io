@@ -66,17 +66,31 @@ var FxApi = (function () {
     var c = {}; try { c = ctxFn ? ctxFn() || {} : {}; } catch (e) {}
     return { screen: c.screen || '', step: c.step || '', v: APP, device: (typeof navigator !== 'undefined' ? navigator.userAgent : '').slice(0, 160), online: online(), actions: trail.slice() };
   }
-  // ---- a newer version? Every answer carries the back end's version. If it is newer than this page, make sure the new page is really there, then tell the app. ----
-  var newFn = null, newSeen = '', newAt = 0;
-  function checkNew(force) {
-    if (newSeen || (!force && Date.now() - newAt < 60000)) return Promise.resolve(newSeen);
-    newAt = Date.now();
-    return fetch('index.html?check=' + newAt, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
-      var m = /FXV = '(\d+)'/.exec(t);
-      if (m && Number(m[1]) > Number(APP)) { newSeen = m[1]; if (newFn) newFn(newSeen); }
-      return newSeen;
-    }, function () { return ''; }).catch(function () { return ''; });
+  // ---- a newer version? (Change 687) The server is asked, never a saved copy (sw.js lets ?check= pass). A question that comes too soon is asked a little later, never dropped; a question without an answer is asked again. ----
+  var newFn = null, newSeen = '', lookAt = 0, lookOk = 0, fails = 0, flying = null, later = null;
+  function hidden() { return typeof document !== 'undefined' && document.hidden === true; }
+  function look() {
+    if (flying) return flying;
+    clearTimeout(later); later = null; lookAt = Date.now();
+    var stop = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 15000), o = { cache: 'no-store' }; if (stop) o.signal = stop.signal;
+    flying = Promise.resolve().then(function () { return fetch('index.html?check=' + lookAt, o); }).then(function (r) { return r.ok === false ? '' : r.text(); }).then(function (x) {
+      var m = /FXV = '(\d+)'/.exec(x); if (!m) throw new Error('no version');
+      fails = 0; lookOk = Date.now();
+      if (Number(m[1]) > Number(newSeen || APP)) { newSeen = m[1]; if (newFn) newFn(newSeen); }
+    }).catch(function () { fails++; if (online()) again(Math.min(5000 * Math.pow(2, fails - 1), 120000)); }).then(function () { clearTimeout(t); flying = null; return newSeen; });
+    return flying;
   }
+  function again(ms) { clearTimeout(later); later = setTimeout(function () { later = null; if (!hidden()) look(); }, ms); }
+  // gap: not more often than this. force: now.
+  function checkNew(force, gap) {
+    if (flying) return flying;
+    var wait = force ? 0 : lookAt + (gap || 10000) - Date.now();
+    if (wait <= 0) return look();
+    if (!later) again(wait);
+    return Promise.resolve(newSeen);
+  }
+  // Calls that change something and are still running. A new version waits for them.
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -85,14 +99,15 @@ var FxApi = (function () {
     var body = Object.assign({ action: action, token: tk, ctx: context() }, data || {});
     if (w.movie) body.movie = w.movie;
     if (w.support) body.support = { show: w.support.show, as: w.support.as };
-    var t0 = Date.now(), quiet = action === 'reportProblem';
+    var t0 = Date.now(), quiet = action === 'reportProblem', work = !READS.test(action); if (work) works++;
     return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail)
+      .then(function (r) { if (work) works--; return r; })
       .then(function (r) {
         if (r && r.signedOut && token() === tk) setToken('');            // not when somebody else signed in meanwhile
         if (!quiet && r && r.ok && token()) sendLate();
-        if (r && r.v && Number(r.v) > Number(APP)) checkNew();
+        if (r && r.v && Number(r.v) > Number(newSeen || APP)) checkNew(action === 'verifyCode', 5000);
         var ms = Date.now() - t0;
         if (!quiet && token() && token() === tk) {
           if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget|supportWelcome)$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) }, w);
@@ -110,7 +125,7 @@ var FxApi = (function () {
   var LATE = 'fx_late';                                 // names of what failed, never anything typed (Change 675)
   function keepLate(p, w) { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); L.push({ kind: p.kind, m: w.movie, message: p.message, detail: txt(p.detail) + ' (told later, ' + new Date().toISOString() + ')' }); localStorage.setItem(LATE, JSON.stringify(L.slice(-5))); } catch (e) {} }
   function sendLate() { try { var L = JSON.parse(localStorage.getItem(LATE) || '[]'); if (!L.length) return; localStorage.removeItem(LATE); L.forEach(function (p) { tell({ kind: p.kind, message: p.message, detail: p.detail }, null, { movie: p.m || '', support: null }); }); } catch (e) {} }
-  function tell(p, ctx, w) { w = w || who(); return call('reportProblem', ctx ? Object.assign({}, p, { ctx: ctx }) : p, w).then(function (r) { if (r && r._net && p.kind === 'send') keepLate(p, w); return r; }); }
+  function tell(p, ctx, w) { w = w || who(); return call('reportProblem', ctx ? Object.assign({}, p, { ctx: ctx }) : p, w).then(function (r) { if (r && r._net && /^(send|update)$/.test(p.kind)) keepLate(p, w); return r; }); }
   function report(p, w) { try { return call('reportProblem', p, w); } catch (e) { return Promise.resolve({ ok: false }); } }
 
   // ---- memory-only copy of a screen's data (never localStorage, never the service worker). Dropped at sign-out and when the show changes. ----
@@ -130,6 +145,9 @@ var FxApi = (function () {
     version: APP,
     onNewVersion: function (fn) { newFn = fn; if (newSeen) fn(newSeen); },
     checkNew: checkNew,
+    checkedAt: function () { return lookOk; },
+    working: function () { return works > 0; },
+    tellUpdate: function (p) { p.kind = 'update'; if (token()) tell(p); else keepLate(p, who()); },
     mark: mark,
     setContext: function (fn) { ctxFn = fn; },
     setSupport: function (s) { if (!s && !support) return; support = s ? { show: s.show, as: s.as } : null; mem = {}; turn++; },

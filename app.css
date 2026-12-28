@@ -233,7 +233,7 @@ main{padding-bottom:72px}
 }
 
 /* a new version is ready */
-.newver{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;background:#4fe3ff;color:#0d1b2a;border-radius:999px;padding:9px 10px 9px 20px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.45);white-space:nowrap}
+.newver{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;background:#4fe3ff;color:#0d1b2a;border-radius:999px;padding:9px 10px 9px 20px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.45);width:max-content;max-width:calc(100% - 24px);bottom:calc(18px + env(safe-area-inset-bottom))}
 .newver button{border:0;border-radius:999px;background:#0d1b2a;color:#fff;font:inherit;padding:8px 16px;cursor:pointer}
 
 /* Budget (Change 636) */
