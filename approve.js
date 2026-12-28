@@ -26,6 +26,8 @@
     return { group: studio ? 'lp' : 'you', head: 'Budget: not sent yet', text: studio ? 'You get it here when the line producer sends it.' : 'The Studio gets it when you send it.', btn: studio ? 'See the budget' : 'Open the budget' };
   }
 
+  // Was the line producer told by e-mail? (Change 689)
+  function told(r) { return { sent: ' The line producer got an e-mail.', failed: ' ⚠ The line producer was not e-mailed. Please tell them yourself.', none: ' ⚠ Nobody was e-mailed: this movie has no active line producer.' }[r && r.lpMail] || ''; }
   function make(H) {
     function appr() { var d = H.B().d; return d.appr || { state: d.locked ? 'approved' : 'draft', version: 0, send: false, decide: false }; }
     function rv() { return H.B().rv || (H.B().rv = {}); }
@@ -159,7 +161,7 @@
         if (H.B() !== mine) return;
         window.FxApi.budgetReview().then(function (r) {
           if (H.B() !== mine) return;
-          if (r && r.ok && r.appr.state === want) return done(r.appr, typeof msg === 'function' ? msg({ version: r.appr.version }) : msg);
+          if (r && r.ok && r.appr.state === want) return done(r.appr, typeof msg === 'function' ? msg({ version: r.appr.version, lpMail: r.lpMail }) : msg);
           if (n < (want === 'approved' ? 7 : 1)) return lost(mine, v, msg, want, n + 1);
           if (want === 'waiting') failed('No answer came back. ' + (r && r.ok ? 'Looked again: still ' + r.appr.state : (r && r.error) || '')); v.sending = false; mine.leave = ''; mine.leaveSend = false;
           v.busy = ''; if (r && r.ok) { took(r); v.err = want === 'waiting' ? 'Not sent. It did not go through. Try again.' : 'It did not go through. Try again.'; } else v.err = (r && r.error) || 'The Fixer does not answer. Check your internet, then look here again.'; H.paint();
@@ -176,8 +178,8 @@
       if (k === 'back') { v.back = true; v.err = ''; H.paint(); document.getElementById('apNote').focus(); return; }
       if (k === 'cancelback') { keep(); v.back = false; H.paint(); return; }
       if (k === 'send') { if (!v.d || v.busy) return; v.sending = true; } if (k === 'send') return go('Sending…', function () { return A.sendBudget(v.d.sig, v.note || ''); }, '', 'waiting');
-      if (k === 'approve') return go('Approving: locking the budget and building the actuals. This takes about two minutes. It carries on if you leave this page.', function () { return A.approveBudget(v.d.sig, v.d.appr.at); }, function (r) { return '✓ Approved as version ' + r.version + '.'; }, 'approved');
-      if (k === 'sendback') { keep(); if ((v.note || '').trim().length < 3) { v.err = 'Write a note first, so the line producer knows what to change.'; H.paint(); return; } return go('Sending it back…', function () { return A.returnBudget(v.d.appr.at, v.note); }, '✓ Sent back. The line producer sees your note.', 'sentback'); }
+      if (k === 'approve') return go('Approving: locking the budget and building the actuals. This takes about two minutes. It carries on if you leave this page.', function () { return A.approveBudget(v.d.sig, v.d.appr.at); }, function (r) { return '✓ Approved as version ' + r.version + '.' + told(r); }, 'approved');
+      if (k === 'sendback') { keep(); if ((v.note || '').trim().length < 3) { v.err = 'Write a note first, so the line producer knows what to change.'; H.paint(); return; } return go('Sending it back…', function () { return A.returnBudget(v.d.appr.at, v.note); }, function (r) { return '✓ Sent back. The line producer sees your note.' + told(r); }, 'sentback'); }
       if (k === 'take') {
         if (B.tab === 'review') return go('Taking it back…', function () { return A.takeBackBudget(); }, '✓ Taken back. It is a draft again.', 'draft');
         if (B.apBusy) return; var mine = B; B.apBusy = 'Taking it back…'; B.apMsg = B.apErr = B.apSent = ''; H.paint();

@@ -3,15 +3,63 @@ var FxApi = (function () {
   var URL = 'https://script.google.com/macros/s/AKfycbwoLmxKjMK6-ifKpAFiQcSsVk5b9L0Mm57lc7w4dID-h3IOpaANfHmjwNlDPqq0Y3Ff/exec';
   var KEY = 'fx_token';
   var APP = String(window.FXV || '0');   // the version in index.html (the only place it is written)
-  function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else { localStorage.removeItem(KEY); localStorage.removeItem('fx_late'); home.clear(); keepMovie(''); } } catch (e) {} }
+  // ---- the key of this sign-in (Change 690). It is thrown away only by a real sign-out or when the back end said no twice. An update never touches it.
+  // held = the key as this window knows it. OUT = the mark of a key that ended on purpose, so the other windows can tell "signed out" from "Chrome lost it". WHO = whose key it is (a short hash, no address).
+  var OUT = 'fx_out', WHO = 'fx_who', held = raw(KEY), heldWho = raw(WHO), keyFn = null, asking = null;
+  function raw(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function token() {
+    var t = raw(KEY); if (t || !held) return t;
+    if (raw(OUT).split(':')[1] === hash(held)) return '';            // ended in another window
+    put(KEY, held); put(WHO, heldWho); var tk = held; setTimeout(function () { alive(tk, 0).then(function (a) { if (a === 'no') ended(tk); }); }, 0);      // Chrome's storage was emptied while this window was open: put back, and ask at once whether it is still good
+    return held;
+  }
+  function setToken(t, why) {                            // '' = this sign-in has ended. why: 'out' = the person signed out, 'end' = the back end said no
+    if (t) { held = t; put(OUT, ''); put(KEY, t); return; }
+    if (held) put(OUT, (why || 'end') + ':' + hash(held)); held = ''; heldWho = ''; put(KEY, ''); put(WHO, '');
+    try { localStorage.removeItem('fx_late'); home.clear(); keepMovie(''); } catch (e) {}
+  }
+  function ended(tk) { var t = raw(KEY); if (t ? t !== tk : held !== tk) return; setToken(''); if (keyFn) keyFn('end'); }
+  // Another window signed in, signed out, or somebody else signed in there: this window follows.
+  function follow() {
+    var t = raw(KEY), was = held; if (t === was) return;
+    if (!t) { var o = raw(OUT).split(':'); if (o[1] !== hash(was)) { token(); return; } held = ''; heldWho = ''; fresh(); if (keyFn) keyFn(o[0] === 'out' ? 'out' : 'end'); return; }
+    var w = raw(WHO), same = !!was && !!w && w === heldWho; held = t; heldWho = w;
+    if (!same) fresh(); if (keyFn) keyFn(same ? 'same' : 'in');
+  }
+  function fresh() { turn++; mem = {}; support = null; movie = ''; try { sessionStorage.removeItem(MKEY); } catch (e) {} }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', function (e) { if (e.key === null || e.key === KEY || e.key === OUT) setTimeout(follow, 50); });      // a moment later: the other window writes two or three things
+    ['focus', 'pageshow'].forEach(function (n) { window.addEventListener(n, follow); }); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function () { if (!document.hidden) follow(); });
+  }
+  // Is this key still good? 'yes', 'no' or 'unknown' (no answer, or the back end is busy). Asked once for all calls that wait for it.
+  function alive(tk, ms) {
+    if (asking && asking.tk === tk) return asking.p;
+    var ask = function () { return post({ action: 'sessionCheck', token: tk }).then(function (r) { return r.signedOut ? 'no' : r._net || r.ok !== true && /went wrong/i.test(r.error || '') ? 'unknown' : 'yes'; }); };      // a back end from before 690 does not know the question, but it looks at the key first
+    var p = pause(ms).then(ask).then(function (a) { return a === 'unknown' ? pause(3000).then(ask) : a; }), me = asking = { tk: tk, p: p }, off = function () { if (asking === me) asking = null; }; p.then(off, off); return p;
+  }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function post(body) {
+    return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { return r.json(); }).then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail);
+  }
+  // "Signed out" is believed only the second time. A refused call did nothing, so it is safe to send it again.
+  function sure(body, tk, r, mine) {
+    var unsure = function () { return { ok: false, error: DOWN, _net: true }; };
+    var again = function () { body.token = token(); return post(body).then(function (x) { return x.signedOut ? unsure() : x; }); };
+    if (token() !== tk) return token() && mine && raw(WHO) === mine ? again() : r;      // the same person signed in again meanwhile: with the new key
+    return alive(tk, r.why === 'expired' || r.why === 'person not active' ? 0 : 1200).then(function (a) {
+      if (a === 'no') { if (token() === tk) setToken(''); return r; }
+      return a === 'yes' ? again() : unsure();
+    });
+  }
 
   // ---- which movie (Change 680). A key from the back end that opens nothing by itself. This tab's own movie first, then the last one used on this device. Wiped with the sign-in.
   // Every call carries the movie it was made for, and `turn` counts each change of movie or person: an answer that belongs to an earlier turn is thrown away here, in one place,
   // so nothing from one movie can show, or be kept, in another. Saves that were already sent still land in the movie they were made for.
   var MKEY = 'fx_movie', turn = 0;
   function keepMovie(k) { try { if (k) { localStorage.setItem(MKEY, k); sessionStorage.setItem(MKEY, k); } else { localStorage.removeItem(MKEY); sessionStorage.removeItem(MKEY); } } catch (e) {} movie = k; }
-  var movie = ''; try { movie = token() ? sessionStorage.getItem(MKEY) || localStorage.getItem(MKEY) || '' : ''; } catch (e) {}
+  var movie = ''; try { movie = raw(KEY) ? sessionStorage.getItem(MKEY) || localStorage.getItem(MKEY) || '' : ''; } catch (e) {}
   function setMovie(k) {                                 // '' = not chosen
     k = txt(k); if (k === movie) return; var first = !movie; keepMovie(k); if (first) return;      // learning the name of the movie that is already open changes nothing else
     turn++; mem = {}; home.clear();
@@ -100,12 +148,12 @@ var FxApi = (function () {
     if (w.movie) body.movie = w.movie;
     if (w.support) body.support = { show: w.support.show, as: w.support.as };
     var t0 = Date.now(), quiet = action === 'reportProblem', work = !READS.test(action); if (work) works++;
-    return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
-      .then(function (r) { return r.json(); })
-      .then(function (r) { return (r && typeof r === 'object') ? r : fail(); }, fail)
+    var mine = heldWho;
+    return post(body)
+      .then(function (r) { if (!r.signedOut || !tk || action === 'signOut') return r; return sure(body, tk, r, mine); })
       .then(function (r) { if (work) works--; return r; })
       .then(function (r) {
-        if (r && r.signedOut && token() === tk) setToken('');            // not when somebody else signed in meanwhile
+        if (action === 'me' && r.ok && r.me && r.me.email && token() === tk && tk) { heldWho = hash(String(r.me.email).trim().toLowerCase()); if (raw(WHO) !== heldWho) put(WHO, heldWho); }
         if (!quiet && r && r.ok && token()) sendLate();
         if (r && r.v && Number(r.v) > Number(newSeen || APP)) checkNew(action === 'verifyCode', 5000);
         var ms = Date.now() - t0;
@@ -142,6 +190,7 @@ var FxApi = (function () {
   };
   return {
     hasToken: function () { return !!token(); },
+    onKey: function (fn) { keyFn = fn; },                 // 'in' = signed in in another window, 'same' = the same person again, 'out' = signed out there, 'end' = the back end ended it
     version: APP,
     onNewVersion: function (fn) { newFn = fn; if (newSeen) fn(newSeen); },
     checkNew: checkNew,
@@ -159,7 +208,7 @@ var FxApi = (function () {
     home: home,
     requestCode: function (email) { return call('requestCode', { email: email }); },
     verifyCode: function (email, code) {
-      return call('verifyCode', { email: email, code: code }).then(function (r) { if (r.ok) { home.clear(); setToken(r.token); } return r; });
+      return call('verifyCode', { email: email, code: code }).then(function (r) { if (r.ok) { home.clear(); heldWho = hash(String(r.user && r.user.email || email).trim().toLowerCase()); put(WHO, heldWho); setToken(r.token); } return r; });
     },
     me: function (link) { return link ? call('me', { link: String(link).slice(0, 60) }, { movie: '', support: null }) : call('me'); },
     showRefresh: function () { return call('showRefresh'); },
@@ -191,6 +240,6 @@ var FxApi = (function () {
     problems: function () { return call('problems'); },
     problemStatus: function (id, status) { return call('problemStatus', { id: id, status: status }); },
     problemPic: function (id) { return call('problemPic', { id: id }); },
-    signOut: function () { var p = call('signOut'); turn++; support = null; pre.drop(); setToken(''); return p; }      // out at once on this device; the call already carries the token
+    signOut: function () { var p = call('signOut'); turn++; support = null; pre.drop(); setToken('', 'out'); return p; }      // out at once on this device; the call already carries the token
   };
 })();

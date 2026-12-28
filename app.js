@@ -216,6 +216,15 @@
   }
   function signOut() { closeScreens(); FxApi.signOut(); clearInterval(fixTimer); forgetMovie(); S.movies = null; S.view = 'signin'; S.email = ''; S.err = ''; render(); }
 
+  // Another window of The Fixer on this device signed in or out (Change 690): this one follows. Without it an old window kept asking for a sign-in while the device was signed in.
+  FxApi.onKey && FxApi.onKey(function (what) {
+    if (what === 'same') return;
+    if (what === 'end' && S.view === 'app' && unsaved()) return;      // the typed text stays on the screen; the next save says that a sign-in is needed
+    closeScreens(); clearInterval(fixTimer); forgetMovie(); S.movies = null; S.err = ''; S.busy = false; if (S.view === 'install') return;
+    if (what === 'in') { load(); return; }
+    S.view = 'signin'; S.email = ''; render();
+  });
+
   function navHtml() {
     var tk = S.tour == null ? -1 : S.tour;
     var btn = function (x) {
