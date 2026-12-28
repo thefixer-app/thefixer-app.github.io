@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -226,6 +226,7 @@ var FxApi = (function () {
     takeBackBudget: function () { return call('takeBackBudget'); },
     returnBudget: function (at, note) { return call('returnBudget', { at: at, note: note }); },
     approveBudget: function (sig, at) { return call('approveBudget', { sig: sig, at: at }); },
+    contractsGet: function () { return call('contractsGet'); },
     unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },

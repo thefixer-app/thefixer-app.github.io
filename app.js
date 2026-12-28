@@ -100,6 +100,9 @@
     var bh = document.getElementById('budgetHost');
     if (bh && window.FxBudget) { if (FxBudget.isOpen()) FxBudget.rehost(bh); else FxBudget.open(bh); }
     else if (window.FxBudget && FxBudget.isOpen()) FxBudget.close();
+    var ch = document.getElementById('contractsHost');
+    if (ch) { if (FxContracts.isOpen()) FxContracts.rehost(ch); else FxContracts.open(ch); }
+    else if (window.FxContracts && FxContracts.isOpen()) FxContracts.close();
   }
 
   // Drawn at once on every open. After 6 s it explains the wait; after 25 s it offers Try again.
@@ -269,7 +272,7 @@
     var studio = /^studio$/i.test(S.data.user.role), W = waits(), title = (S.data.show.title || 'This movie').toUpperCase();
     var L = W.map(function (w, i) { var o = FxApprove.todo({ state: 'waiting', at: w.at, byName: w.byName }, true); o.title = (w.title || (w.own ? title : 'A show')).toUpperCase(); o.wait = i; o.btn = 'Review it'; return o; });
     if (!W.some(function (w) { return w.own; })) { var b = FxApprove.todo(S.data.budget, studio); if (studio) b.title = title; L.push(b); }      // the same budget is never listed twice
-    return L;
+    return (S.data.ct || []).concat(L);
   }
   function todayHtml(L) {
     var back = '<button class="obtn tdback" data-tab="start">← Back to Start here</button>';
@@ -279,7 +282,7 @@
       var M = L.filter(function (x) { return x.group === g[0]; }); if (!M.length) return '';
       return '<section class="tdgrp td-' + g[0] + '"><h2>' + g[1] + '</h2>' + M.map(function (x) {
         return '<div class="step tdcard"><div class="t">' + (x.title ? '<span class="tdshow">' + esc(x.title) + '</span>' : '') + '<span class="n">' + esc(x.head) + '</span>' + (x.text ? '<span class="d">' + esc(x.text) + '</span>' : '') + (x.note ? '<span class="tdnote">“' + esc(x.note) + '”</span>' : '') + '</div>' +
-          '<button class="obtn" ' + (x.wait === undefined ? 'data-go="Budget"' : 'data-wait="' + x.wait + '"') + '>' + esc(x.btn) + '</button></div>'; }).join('') + '</section>'; }).join('') + back + '</div>';
+          '<button class="obtn" ' + (x.to ? 'data-go="' + esc(x.to) + '"' : x.wait === undefined ? 'data-go="Budget"' : 'data-wait="' + x.wait + '"') + '>' + esc(x.btn) + '</button></div>'; }).join('') + '</section>'; }).join('') + (S.data.ctBad ? '<p class="note" id="ctBad">The contracts could not be checked. Press Refresh to try again.</p>' : '') + back + '</div>';
   }
 
   function startHtml() {
@@ -326,13 +329,18 @@
       '</div><p class="note">Information only. It fills in from the show file.</p>';
   }
 
+  function ctShow() { return !!window.FxContracts && !/^team$/i.test(S.data && S.data.user.role || ''); }      // a team member keeps the page that says Coming next: the back end gives them no contracts
+  function crumb(x) {                                     // the way back, the title and the one line of a page
+    return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
+      '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
+      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>';
+  }
   function screenHtml(x) {
     if (x === 'Support') return isStudio() ? FxSupportUI.html() : '<p class="lead">Not allowed.</p>';
     if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
+    if (x === 'Contracts' && ctShow()) return crumb(x) + '<div id="contractsHost"></div>';
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
-    return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">' + esc(label(x)) + '</span></div>' +
-      '<div class="hdr"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[ICON[x] || 'help'] + '</svg></span><h1>' + esc(label(x)) + '</h1></div>' +
-      '<p class="lead">' + esc((ONE[x] || ['', ''])[1]) + '</p>' + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+    return crumb(x) + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
@@ -459,7 +467,7 @@
         return part2();
       }).catch(function (e) { clearTimeout(mine.end); fail('Something went wrong on this page.'); if (window.console) console.warn(e); });
       function part2() {
-        var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : Promise.resolve({ ok: true });
+        var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : scr === 'Contracts' && FxContracts.isOpen() ? FxContracts.renew() : Promise.resolve({ ok: true });
         return Promise.all([FxApi.me(), FxApi.showRefresh(), part]).then(function (a) {
           clearTimeout(mine.end); if (off()) return;
           var r = a[0], x = a[1], p = a[2], bad = a.filter(function (q) { return !q || !q.ok; })[0];
@@ -497,14 +505,14 @@
   function took(r) {
     if (r.me) S.me = r.me; else if (!S.support) S.me = r.user;
     if (!S.support) S.movies = r.movies || [];
-    var old = S.data && S.data.tick;
-    S.data = dataOf(r, S.support ? 'Studio' : r.user.role); S.data.waiting = r.waiting; ticked(S.data, old);      // what this page already heard about a step may be newer than what `me` found stored
+    var old = S.data && S.data.tick, ct = S.data && S.data.ct;
+    S.data = dataOf(r, S.support ? 'Studio' : r.user.role); S.data.waiting = r.waiting; S.data.ct = ct; ticked(S.data, old);      // what this page already heard about a step may be newer than what `me` found stored
     if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
   }
   // Draw again and stay in the same place. Globals and Budget draw themselves; only what is around them is changed, so nobody who types loses the box.
   function redraw() {
     var y = window.pageYOffset, n = $app.querySelector('nav.menu'), ny = n ? n.scrollTop : 0, f = document.activeElement && document.activeElement.id;
-    if (S.screen === 'Globals' || S.screen === 'Budget') {
+    if (S.screen === 'Globals' || S.screen === 'Budget' || S.screen === 'Contracts' && $app.querySelector('#contractsHost') && ctShow()) {
       var t = document.createElement('div'); t.innerHTML = shellHtml();
       ['.supbar', '.phbar', 'nav.menu', '.top'].forEach(function (q) { var a = $app.querySelector(q), b = t.querySelector(q); if (a && b) a.replaceWith(b); }); bindShell();
     } else render();
@@ -514,17 +522,17 @@
   var PLACE = 'fx_place', place = null;
   function keepPlace() {
     if (place || S.view !== 'app' || !S.data || S.stale) return;
-    try { sessionStorage.setItem(PLACE, JSON.stringify({ at: Date.now(), m: FxApi.movie(), screen: S.screen, tab: S.tab, y: window.pageYOffset, g: window.FxGlobals && FxGlobals.isOpen() ? FxGlobals.stepName() : '', b: window.FxBudget && FxBudget.keep ? FxBudget.keep() : null, s: S.support ? { show: S.support.show, as: S.support.as } : null })); } catch (e) {}
+    try { sessionStorage.setItem(PLACE, JSON.stringify({ at: Date.now(), m: FxApi.movie(), screen: S.screen, tab: S.tab, y: window.pageYOffset, g: window.FxGlobals && FxGlobals.isOpen() ? FxGlobals.stepName() : '', b: window.FxBudget && FxBudget.keep ? FxBudget.keep() : null, c: window.FxContracts ? FxContracts.keep() : '', s: S.support ? { show: S.support.show, as: S.support.as } : null })); } catch (e) {}
   }
   function dropPlace() { place = null; try { sessionStorage.removeItem(PLACE); } catch (e) {} }
   function takePlace() {
     try { place = JSON.parse(sessionStorage.getItem(PLACE) || 'null'); } catch (e) {}
     if (!place || Date.now() - place.at > 120000 || !FxApi.hasToken() || link()) { dropPlace(); return; }
-    S.tab = place.tab || 'start'; if (place.g) FxGlobals.wantStep(place.g); if (place.b) FxBudget.wantPlace(place.b);
+    S.tab = place.tab || 'start'; if (place.g) FxGlobals.wantStep(place.g); if (place.b) FxBudget.wantPlace(place.b); if (place.c) FxContracts.wantTab(place.c);
     var p = place, end = Date.now() + 40000, t = setInterval(function () {
       if (place !== p || Date.now() > end || /^(signin|code|movies|noaccess|install|loadfail)$/.test(S.view)) { clearInterval(t); if (place === p) dropPlace(); return; }
       if (S.view !== 'app' || S.stale || !!p.s !== !!S.support) return;
-      if (S.screen === p.screen && (S.screen === 'Budget' ? !(FxBudget._state() || {}).d : S.screen === 'Globals' ? !(FxGlobals._state() || {}).d : false)) return;
+      if (S.screen === p.screen && (S.screen === 'Budget' ? !(FxBudget._state() || {}).d : S.screen === 'Globals' ? !(FxGlobals._state() || {}).d : S.screen === 'Contracts' && ctShow() ? !FxContracts.ready() : false)) return;
       clearInterval(t); dropPlace(); if (S.screen === p.screen) { if (p.b && S.screen === 'Budget') FxBudget.scrollTo(p.b); window.scrollTo(0, p.y || 0); } updated();
     }, 100);
   }
@@ -540,7 +548,7 @@
   // From the Budget page, the review and Unlock: also when the person is back on Home before the answer comes (Change 684)
   function budgetTold(a) { budgetNow(a); if (S.view === 'app' && S.screen === 'home') redraw(); }
   function unlockedNow() { var b = S.data && S.data.budget; if (b && b.state === 'approved') budgetTold({ state: 'draft', version: 0, last: b.last || (b.version ? { version: b.version, on: b.on } : undefined) }); }
-  function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); }
+  function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); if (window.FxContracts) FxContracts.close(); }
   function fromHash() {
     var x = ''; try { x = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
     return ONE[x] && allowed(x) && (x !== 'Support' || isStudio()) ? x : 'home';
@@ -565,7 +573,11 @@
   // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
   function warm() { if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }).then(function () {          // then the budget, for the people who may see it
     if (S.data && !S.stale && /^(lp|studio)$/i.test(S.data.user.role || '') && FxApi.budgetGet) {
-      var d = S.data; Promise.resolve(FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(function (r) { if (S.data === d && !d.budget && r && r.ok && r.appr) budgetTold(r.appr); }); } }); }      // a show without a status row: this answer comes anyway and knows better (Change 684)
+      var d = S.data; Promise.resolve(FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(function (r) { if (S.data === d && !d.budget && r && r.ok && r.appr) budgetTold(r.appr); if (S.data === d) warmContracts(); }); } }); }      // a show without a status row: this answer comes anyway and knows better (Change 684)
+
+  // Last of all, when Home has long been drawn: the contracts, for the Today list. Only the few lines Today shows are kept, in memory (never in fx_home). (Change 693)
+  function warmContracts() { if (FxApi.contractsGet && window.FxContracts) { var d = S.data; Promise.resolve(FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (S.data === d && r) contractsTold(r); }); } }
+  function contractsTold(r) { if (!S.data) return; var bad = !r.ok, T = bad ? S.data.ct || [] : FxContracts.todo(r); if (bad === !!S.data.ctBad && JSON.stringify(T) === JSON.stringify(S.data.ct || [])) return; S.data.ct = T; S.data.ctBad = bad; if (S.view === 'app' && S.screen === 'home') redraw(); }
 
   // ---------- Studio support ----------
   var fixTimer = null;
@@ -754,5 +766,5 @@
   function start() { takeLink(); takePlace(); if (FxApi.hasToken()) load(); else { S.view = 'signin'; render(); } }
   if (atInstall()) { var spl = document.getElementById('splash'); if (spl) spl.remove(); openInstall(); } else start();
   window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
-  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetTold, unlocked: unlockedNow, refresh: refreshNow, leave: function (to) { go(to); } };
+  window.FxApp = { state: S, render: render, reload: function () { load(); }, budget: budgetTold, unlocked: unlockedNow, contracts: contractsTold, refresh: refreshNow, leave: function (to) { go(to); } };
 })();

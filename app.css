@@ -396,3 +396,14 @@ main .phonebox{flex-direction:row;flex-wrap:wrap;align-items:center;justify-cont
 .td-you .tdcard{border-color:var(--acc)}.td-you h2{color:var(--acc);opacity:1}.td-done h2{color:var(--ok);opacity:1}.tdback{align-self:flex-start}
 /* Start here: a page that is not built yet (Change 686) */
 .stsoon{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.75;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+/* Contracts: the list (Change 693) */
+.ctpage{display:flex;flex-direction:column;gap:14px;max-width:1100px;min-width:0}.cttop{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.cttop .tabs{flex-wrap:wrap}.tab.ctt-you.on{background:#ffb23d;color:#0d1b2a}
+#ctQ{flex:1 1 240px;max-width:360px;min-width:0;padding:12px 16px;border-radius:999px;font:inherit;font-size:16px;border:1px solid rgba(255,255,255,.25);background:#22314a;color:var(--text)}
+.ctnote{margin:0;font-size:15px;opacity:.85}.ctlist{display:flex;flex-direction:column;gap:10px}.ctnone{padding:22px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:16px}
+.ctcard{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border-radius:14px;padding:16px 20px;border-left:6px solid var(--cth);--cth:#c9d6e3}
+.ct-b{--cth:#4fe3ff}.ct-o{--cth:#ffb23d}.ct-g{--cth:#3ddc84}.ct-v{--cth:#c9a0ff}
+.ctwho{flex:0 1 230px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.ctwho strong{font-size:18px}.ctwho span{font-size:14px;opacity:.8}
+.cttag{flex:none;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;border:1px solid var(--cth);color:var(--cth)}
+.ctsay{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}.ctday{font-size:14px;opacity:.8}.ctmail{font-size:14px;font-weight:700;color:#ffd75e}
+@media (max-width:700px){.ctwho{flex-basis:100%}#ctQ{max-width:none;flex-basis:100%}.cttop .tab{padding:10px 12px;font-size:14px;min-height:44px}.cttop .tabs{width:100%;box-sizing:border-box}}
