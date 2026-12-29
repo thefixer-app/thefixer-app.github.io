@@ -12,10 +12,11 @@ var FxContracts = (function () {
   function name(c) { return c.n || c.id || 'No name'; }
   function asked(c) { return c.s === 'pscask' ? 'The service company asked for a change' : name(c) + (c.r ? '\'s rep' : '') + ' asked for a change'; }
   function next(c, role, what) { var st = /^studio$/i.test(role); return c.w === 'psc' ? 'The service company\'s ' + what : c.w === 'studio' ? (st ? 'Your ' : 'The Studio\'s ') + what : st ? 'The line producer\'s ' + what : 'Your ' + what; }
+  function notReady(c) { return c.g && window.FxMake ? FxMake.why(c) : ''; }      // a Draft that was printed without the company name, the title or the dates (Change 699)
   function say(c, role) {                                 // [what, since when]
     var n = name(c);
     return {
-      draft: [X && X.d && X.d.make ? FxMake.soon : 'Ready to send.', day(c.d, 'Made')], sent: ['Waiting for ' + n + ' to sign.', day(c.d, 'Sent')], ask: [asked(c) + '. What they wrote is in the show\'s sheet, under Notes.', day(c.d, 'Asked')],
+      draft: [notReady(c) || (X && X.d && X.d.make ? FxMake.soon : 'Ready to send.'), day(c.d, 'Made')], sent: ['Waiting for ' + n + ' to sign.', day(c.d, 'Sent')], ask: [asked(c) + '. What they wrote is in the show\'s sheet, under Notes.', day(c.d, 'Asked')],
       pscask: [asked(c) + '. What they wrote is in the show\'s sheet, under Notes.', day(c.d, 'Asked')], rep: ['With their rep, who reads it first.', day(c.d, 'Sent to the rep')], repok: ['Their rep has no changes. It can go to ' + n + ' to sign.', day(c.d, 'Answered')],
       ready: ['Signed. ' + next(c, role, 'countersign is next.'), day(c.d, 'Signed')], approve: ['Signed by ' + n + ' and by the service company. ' + next(c, role, 'approval is next.'), day(c.d, 'Signed')],
       psc: ['With the service company. They check it before it goes to ' + n + '.', day(c.d, 'Since')], filed: ['Done.', day(c.d, 'Filed')], void: ['Void.', day(c.d, 'Sent')], none: ['Not Needed.', day(c.d, 'Made')], look: ['The show\'s sheet has a status here that The Fixer does not know. Look at it there.', '']
@@ -25,8 +26,8 @@ var FxContracts = (function () {
   // For Home > Today: what waits for this person. Numbers and names only, kept in memory.
   function todo(r) {
     if (!r || !r.ok || !r.on || !r.list) return [];
-    var mine = r.list.filter(function (c) { return tabOf(c, r.role) === 'you'; }), o = [], add = function (s, one, many) { var n = mine.filter(function (c) { return c.s === s; }).length; if (n) o.push({ group: 'you', head: n + ' ' + (n === 1 ? one : many), text: '', btn: 'See the contracts', to: 'Contracts' }); };
-    add('draft', 'contract is ready to send', 'contracts are ready to send'); add('ready', 'contract waits for your countersign', 'contracts wait for your countersign'); add('approve', 'contract waits for your approval', 'contracts wait for your approval');
+    var mine = r.list.filter(function (c) { return tabOf(c, r.role) === 'you'; }), o = [], firm = function (L) { return L.some(function (c) { return c.s === 'draft' && /c/.test(c.g || ''); }); }, add = function (s, one, many, gap) { var n = mine.filter(function (c) { return c.s === s && (s !== 'draft' || !notReady(c) === !gap); }).length; if (n) o.push({ group: 'you', head: n + ' ' + (n === 1 ? one : many), text: gap && firm(mine) ? 'Your company name is missing. Add it in Globals.' : gap ? 'Something from the show\'s sheet is missing.' : '', btn: 'See the contracts', to: 'Contracts' }); };
+    add('draft', 'contract is ready to send', 'contracts are ready to send'); add('draft', 'contract is not ready', 'contracts are not ready', true); add('ready', 'contract waits for your countersign', 'contracts wait for your countersign'); add('approve', 'contract waits for your approval', 'contracts wait for your approval');
     var A = mine.filter(function (c) { return c.s === 'ask' || c.s === 'pscask'; }), max = A.length > 5 ? 4 : 5;
     A.slice(0, max).forEach(function (c) { o.push({ group: 'you', head: asked(c), text: ['Contract' + (c.s === 'pscask' ? ' of ' + name(c) : ''), c.j].filter(Boolean).join(' · '), btn: 'See the contracts', to: 'Contracts' }); });
     if (A.length > max) o.push({ group: 'you', head: (A.length - max) + ' more people asked for a change', text: '', btn: 'See the contracts', to: 'Contracts' });

@@ -344,6 +344,7 @@ html.edlock,html.edlock body{overflow:hidden}
 a.linkbtn,.box .linkbtn{display:inline-block;align-self:flex-start}
 .loading .linkbtn{align-self:center}
 .inbig{font-size:22px;padding:22px 24px;width:100%}.bigbtn:disabled{opacity:.6}
+.gpill:disabled{opacity:.45;cursor:not-allowed}
 .insteps{margin:0;padding:0 0 0 26px;display:flex;flex-direction:column;gap:16px;font-size:17px;line-height:1.4}.insteps li::marker{font-weight:700}
 .inpic{white-space:nowrap}.insym{width:22px;height:22px;vertical-align:-5px;margin-left:4px}.insteps small{display:block;font-size:13px;opacity:.8;margin-top:2px}
 a.bigbtn{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
