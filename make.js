@@ -235,7 +235,7 @@ var FxMake = (function () {
         var a = r.answers; V = null; M = fresh(a.type); M.party = a.party; M.llc = a.llcId || ''; M.line = a.line || ''; M.f = a.f || {}; M.riders = a.riders || []; M.from = r.from ? { key: r.from, id: r.id } : null; M.failed = r.from === key ? '' : key; M.step = 4; load(); pick(a.id, r.name, true); top(); }); };
     if (dirty()) question(go); else go();
   }
-  function begin() { V = null; M = fresh(''); showing = true; draw(); top(); }
+  function begin() { V = null; M = fresh(''); showing = true; draw(); top(); FxApi.pre.warm('ctpeople:Cast', function () { return FxApi.contractPeople('Cast'); }); }      // while somebody chooses cast or crew, the server reads both lists (Change 703)
   function dirty() { return !!M && !!(M.id || M.add || Object.keys(M.f).length || M.riders.length); }
   // a contract that was started is thrown away only after a question
   function question(then) { if (ask) return; ask = then; var d = document.createElement('div'); d.id = 'mkAskHost'; d.innerHTML = askHtml(); document.body.appendChild(d); var end = function () { ask = null; d.remove(); }; d.querySelector('#mkStay').onclick = end; d.querySelector('#mkDrop').onclick = function () { end(); M = null; then(); }; d.querySelector('#mkStay').focus({ preventScroll: true }); }
