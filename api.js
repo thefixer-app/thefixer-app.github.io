@@ -229,7 +229,7 @@ var FxApi = (function () {
     contractsGet: function () { return call('contractsGet'); },
     // making a contract (Change 698). contractMake writes down what is asked for and answers at once; contractRun does the work and may take a minute; contractState looks.
     contractForm: function (type) { return call('contractForm', { type: type }); },
-    contractPeople: function (type) { return call('contractPeople', { type: type }); },
+    contractPeople: function (type, both) { return call('contractPeople', both ? { type: type, both: true } : { type: type }); },
     contractPerson: function (type, id) { return call('contractPerson', { type: type, id: id }); },
     contractCompany: function (type, id) { return call('contractCompany', { type: type, id: id }); },
     contractNew: function (type, person) { return call('contractNew', { type: type, person: person }); },

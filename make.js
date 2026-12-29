@@ -77,8 +77,11 @@ var FxMake = (function () {
   // names that were loaded more than ten minutes ago: shown at once, and fetched again behind the page
   function freshNames(t) { var c = FxApi.pre.get('ctpeople:' + t); if (!c || Date.now() - c.at < 600000) return; c.at = Date.now(); FxApi.contractPeople(t).then(function (r) { if (!r || !r.ok) return; FxApi.pre.put('ctpeople:' + t, r); if (M && M.type === t && !M.id && document.getElementById('mkSug')) draw(); }); }
   function getForm() { var m = M; if (!form()) m.since = Date.now(); warmForm(m.type).then(function (r) { if (M !== m) return; if (!r || !r.ok) m.err = r && r.error || 'The form could not be loaded.'; draw(); }); }
-  // called when the list of contracts is on screen, for somebody who may make one: first one list, then the other (the server has read both by then)
-  function ahead() { warmNames('Cast').then(function (r) { if (r && r.ok) warmNames('Crew'); }); }
+  // called when the list of contracts is on screen, for somebody who may make one: one call, both lists (Change 708). Who chooses Crew before it is back waits for the same call.
+  function ahead() {
+    var p = FxApi.pre.warm('ctpeople:Cast', function () { return FxApi.contractPeople('Cast', true); });
+    FxApi.pre.warm('ctpeople:Crew', function () { return p.then(function (r) { return r && r.ok && Array.isArray(r.other) ? { ok: true, list: r.other } : FxApi.contractPeople('Crew'); }); });
+  }
   function plain(s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); }      // the same name, however it is written (698: old entries of the show's list can point to another record)
   function pick(id, name, keep) {
     var m = M; m.id = id; m.name = name; m.p = null; m.llc = keep ? m.llc : ''; m.comps = null; m.err = ''; m.key = ''; m.add = null; m.asked = Date.now(); if (!form() && !FxApi.pre.pending('ctform:' + m.type)) getForm();      // it did not come the first time
