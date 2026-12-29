@@ -1,4 +1,4 @@
-// The Fixer - making a cast or crew contract (Change 698): Who, Job, Pay and dates, Add-ons, Review, then the real document. It makes a Draft; it never sends.
+// The Fixer - making a cast or crew contract (Change 698): Who, Job, Pay and dates, Add-ons, Review, then the real document. It makes a Draft; sending is in send.js.
 // What is typed lives in memory only (M), also while the person looks at another screen. Fields, add-ons and jobs come from the back end; nothing of the contract is written here.
 // The work runs on the server: the page asks for it (contractMake), starts it (contractRun) and looks until it is ready (contractState). Closing the page stops nothing.
 var FxMake = (function () {
@@ -6,7 +6,7 @@ var FxMake = (function () {
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var STEPS = ['Who', 'Job', 'Pay and dates', 'Add-ons', 'Review'], M = null, V = null, W = {}, page = null, ask = null;
   // M = the contract being filled in. V = the document that is open, or the one being made. W = keys that are being watched. page = the Contracts page that hosts this.
-  var SOON = 'Ready to send. Sending from here comes next. Until then use the show\'s sheet.', CATS = { Compensation: 'PAY', 'Grant of Rights': 'RIGHTS' }, PAYADD = ['prep', 'kit_fee'];
+  var SOON = 'Ready to send.', CATS = { Compensation: 'PAY', 'Grant of Rights': 'RIGHTS' }, PAYADD = ['prep', 'kit_fee'];
   // Plain words for what the Library calls its fields and add-ons (Change 699). Only what is shown: the fields themselves come from the Library. What is not named here keeps the Library's words.
   var SAY = {
     FullName: 'Name', LegalName: 'Full legal name, as on their ID', RolePosition: 'Job', Rate: 'Rate in US dollars', RateType: 'How they are paid', ProdDays: 'How many days or weeks?', LocationShoot: 'Where they work', CreditAs: 'Name on screen', Email: 'Email', Phone: 'Phone', Mail: 'Address', MailingAddress: 'Address', SSN: 'Social Security number', Birthdate: 'Date of birth',
@@ -184,7 +184,7 @@ var FxMake = (function () {
     if (V.wait) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status" id="mkMaking"><div class="spin"></div><div data-turn="' + esc(JSON.stringify(makingWords())) + '" data-at="' + V.at + '">' + esc(turn(makingWords(), V.at)) + '</div><div class="ctnote">This can take a minute. You can close this page. Nothing is lost.</div></div></div>';
     if (V.err) return '<div class="ctpage mk">' + top + '<div class="box"><div class="gerr" role="alert">' + esc(V.err) + '</div><div class="mkbtns">' + (V.failed ? (mayMake() ? '<button type="button" class="bigbtn" data-mk="reopen">Open the answers again</button>' : '') : '<button type="button" class="bigbtn" data-mk="reload">Try again</button>') + '</div></div></div>';
     if (!V.doc) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status"><div class="spin"></div><div>Opening the contract…</div></div></div>';
-    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Draft</span><span class="sub" id="mkReady">' + esc(why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span><span class="sub">Read the whole contract before you send it. ' + (/\bends in \d{4}\b/.test(JSON.stringify(V.doc)) ? '"Ends in" and four digits stands for a number on file. The contract itself has the whole number, and they check it when they sign. ' : '') + '"On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns"><button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
+    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Draft</span><span class="sub" id="mkReady">' + esc(why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span><span class="sub">Read the whole contract before you send it. ' + (/\bends in \d{4}\b/.test(JSON.stringify(V.doc)) ? '"Ends in" and four digits stands for a number on file. The contract itself has the whole number, and they check it when they sign. ' : '') + '"On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns">' + (window.FxSend ? FxSend.button(inList(V.id), 'bigbtn') : '') + '<button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
   }
   function inList(id) { var c = FxApi.pre.get('contracts'); return id && c && c.v.list ? c.v.list.filter(function (x) { return x.id === id; })[0] || null : null; }
   function fix(c) { return (c.g.indexOf('c') >= 0 ? ' Add it in Globals, then ' : ' When it is there, ') + (c.a ? 'press Change and make the contract again.' : 'make the contract again in the show\'s sheet.'); }
@@ -287,9 +287,10 @@ var FxMake = (function () {
     all('[data-job]', function (b) { var k = b.getAttribute('data-v'); if (b.getAttribute('data-job') === 'open') return change(k); b.disabled = true; FxApi.contractDrop(k).then(function (r) { if (r && r.ok) { put({ key: k, s: 'gone' }); draw(); } else { b.disabled = false; alert(r && r.error || 'That did not work.'); } }); });
     (d.jobs || []).forEach(function (j) { if (j.s !== 'failed') watch(j.key, j.s === 'asked' && j.again); });
   }
+  function away() { V = null; showing = false; }      // the page before sending takes over (Change 712)
   var showing = false, clock = 0; function begin0() { showing = true; V = null; draw(); top(); }
   return {
-    ahead: function () { if (mayMake()) ahead(); },
+    ahead: function () { if (mayMake()) ahead(); }, away: away, reading: function () { return !!(V && V.doc && !M); },
     host: function (p) { page = p; if (!p) { V = null; showing = !!(M && M.stale); } }, on: function () { return !!V || !!M && showing; }, paint: function (h) { paint(h); }, strip: strip, buttons: buttons, tie: tie, soon: SOON, why: function (c) { var t = why(c); return t && t + fix(c); },
     dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
   };

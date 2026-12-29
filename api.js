@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run)|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter)|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -158,7 +158,7 @@ var FxApi = (function () {
         if (r && r.v && Number(r.v) > Number(newSeen || APP)) checkNew(action === 'verifyCode', 5000);
         var ms = Date.now() - t0;
         if (!quiet && token() && token() === tk) {
-          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget|supportWelcome|contract(?:Form|People|Person|Company|View|New|Run))$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) }, w);
+          if (ms > 8000 && action !== 'saveBudget' && action !== 'budgetSync' && action !== 'addLine' && action !== 'removeLine' && !/^(budgetReview|budgetHistory|sendBudget|approveBudget|supportWelcome|contract(?:Form|People|Person|Company|View|New|Run|Letter|Send))$/.test(action) && r && r.ok !== false) /* those two run behind the scenes: nobody waits */ report({ kind: 'slow', message: 'A screen took more than 8 seconds to load', detail: 'action=' + action + ' seconds=' + Math.round(ms / 1000) }, w);
           else if (r && r._net && online()) report({ kind: 'network', message: DOWN, detail: 'action=' + action }, w);
         }
         if (my !== turn && !FREE.test(action)) {                       // the person is in another movie now
@@ -239,6 +239,8 @@ var FxApi = (function () {
     contractAnswers: function (key) { return call('contractAnswers', { key: key }); },
     contractView: function (key) { return call('contractView', { key: key }); },
     contractDrop: function (key) { return call('contractDrop', { key: key }); },
+    contractLetter: function (id, again) { return call('contractLetter', { id: id, again: !!again }); },      // what would leave; nothing is sent (Change 712)
+    contractSend: function (id, again) { return call('contractSend', { id: id, again: !!again }); },
     unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },
