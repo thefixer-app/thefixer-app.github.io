@@ -68,13 +68,20 @@ var FxMake = (function () {
 
   // ---- loading ----
   function load() {
-    var m = M, t = M.type; if (!t) return; if (!m.p) m.asked = Date.now();
-    FxApi.pre.warm('ctform:' + t, function () { return FxApi.contractForm(t); }).then(function (r) { if (M !== m) return; if (!r || !r.ok) m.err = r && r.error || 'The form could not be loaded.'; draw(); });
-    FxApi.pre.warm('ctpeople:' + t, function () { return FxApi.contractPeople(t); }).then(function (r) { if (M !== m) return; if (!r || !r.ok) m.err = r && r.error || 'The list of people could not be loaded.'; draw(); });
+    var m = M, t = M.type; if (!t) return; if (!m.p) m.asked = Date.now(); getForm();
+    freshNames(t); warmNames(t).then(function (r) { if (M !== m) return; if (!r || !r.ok) m.err = r && r.error || 'The list of people could not be loaded.'; draw(); });
   }
+  // The form comes the long way (10 to 18 seconds). Nobody waits for it before typing a name (Change 707): the name box needs only the names, the form is loaded behind it.
+  function warmForm(t) { return FxApi.pre.warm('ctform:' + t, function () { return FxApi.contractForm(t); }); }
+  function warmNames(t) { return FxApi.pre.warm('ctpeople:' + t, function () { return FxApi.contractPeople(t); }); }
+  // names that were loaded more than ten minutes ago: shown at once, and fetched again behind the page
+  function freshNames(t) { var c = FxApi.pre.get('ctpeople:' + t); if (!c || Date.now() - c.at < 600000) return; c.at = Date.now(); FxApi.contractPeople(t).then(function (r) { if (!r || !r.ok) return; FxApi.pre.put('ctpeople:' + t, r); if (M && M.type === t && !M.id && document.getElementById('mkSug')) draw(); }); }
+  function getForm() { var m = M; if (!form()) m.since = Date.now(); warmForm(m.type).then(function (r) { if (M !== m) return; if (!r || !r.ok) m.err = r && r.error || 'The form could not be loaded.'; draw(); }); }
+  // called when the list of contracts is on screen, for somebody who may make one: first one list, then the other (the server has read both by then)
+  function ahead() { warmNames('Cast').then(function (r) { if (r && r.ok) warmNames('Crew'); }); }
   function plain(s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); }      // the same name, however it is written (698: old entries of the show's list can point to another record)
   function pick(id, name, keep) {
-    var m = M; m.id = id; m.name = name; m.p = null; m.llc = keep ? m.llc : ''; m.comps = null; m.err = ''; m.key = ''; m.add = null; m.asked = Date.now();
+    var m = M; m.id = id; m.name = name; m.p = null; m.llc = keep ? m.llc : ''; m.comps = null; m.err = ''; m.key = ''; m.add = null; m.asked = Date.now(); if (!form() && !FxApi.pre.pending('ctform:' + m.type)) getForm();      // it did not come the first time
     if (!keep && form()) { var lp = {}; ['Individual', 'LLC'].forEach(function (q) { form().parties[q].fields.forEach(function (x) { if (x.s === 'lp') lp[x.k] = 1; }); }); form().riders.forEach(function (r) { r.f.forEach(function (x) { lp[x.k] = 1; }); }); Object.keys(m.f).forEach(function (k) { if (!lp[k]) delete m.f[k]; }); }      // a new person: what was typed about the other one goes
     FxApi.contractPerson(m.type, id).then(function (r) { if (M !== m || m.id !== id) return; var other = r && r.ok && !keep && name && plain(r.name) !== plain(name); if (r && r.ok && !other) { m.p = r; m.name = r.name || name; } else { if (other) r = { error: 'The entry "' + name + '" in the list opens the record of somebody else, so nobody was chosen. Search for the name again, or tell the Studio.' }; m.err = r && r.error || 'This person could not be opened.'; if (!keep) { m.id = ''; m.name = ''; } } draw(); });
     if (m.party === 'LLC') companies(keep); draw();
@@ -86,7 +93,7 @@ var FxMake = (function () {
 
   // ---- what is missing ----
   function missing() {
-    var o = []; if (!M.type) o.push([0, 'Cast or crew']); if (!M.id) o.push([0, 'The person']); if (!M.party) o.push([0, 'Own company, yes or no']); if (!form()) return o;
+    var o = []; if (!M.type) o.push([0, 'Cast or crew']); if (!M.id) o.push([0, 'The person']); if (!M.party) o.push([0, 'Own company, yes or no']); if (!form()) return o.length ? o : [[0, 'The rest of the contract is still loading']];
     if (M.id && M.p && !String(get('Email')).trim()) o.push([0, 'Email']);
     fields('lp').forEach(function (x) { if (!x.r) return; var v = String(val(x)).trim(), at = x.k === 'RolePosition' ? 1 : 2; if (!v) o.push([at, x.k === 'ProdDays' ? weeks() : x.k === 'RolePosition' ? 'The job' : lab(x)]); else if (x.k === 'Rate' && !num(v)) o.push([2, 'The rate as a number']); else if (x.k === 'ProdDays' && !(get('RateType') === 'Weekly' ? parseFloat(v) > 0 : num(v))) o.push([2, weeks() + ' as a number']); });
     if (own()) o.push([1, 'A job this contract is for']); if (gaps().length) o.push([0, gaps().map(function (g) { return (g.k === 'ProducerCompany' ? 'your ' : 'the ') + gapWord(g); }).join(', ')]); return o;
@@ -110,18 +117,19 @@ var FxMake = (function () {
   function makingWords() { return [[0, 'Making the contract… The first step is the pay, the dates and the add-ons.'], [12, 'Making the contract… Now the document is written.'], [35, 'Still making the contract. It is nearly there.'], [70, 'This one takes longer than usual. It goes on, also when you close this page.']]; }
   function who() {
     var h = '<h2>Who are you hiring?</h2>' + (M.from ? '' : pills([['Cast', 'Cast'], ['Crew', 'Crew']], M.type, 'type')) + '<p class="ctnote">For a director, editor, composer, writer, voice work, extras, a vendor or anybody under 18, use the show\'s sheet for now.</p>';
-    if (!M.type) return h; if (!form() || !people()) return h + (form() ? gapHtml() : '') + (M.err ? '' : wait([[0, 'Loading the people…'], [6, 'Loading the people. The list is long.'], [15, 'Still loading. It is nearly there.']], M.asked || Date.now())); h += gapHtml();
-    if (form().show.outside) h += '<div class="gnote2">This movie shoots outside the USA (' + esc(form().show.outside) + '). This contract prints US dollars only. For another currency use the show\'s sheet.</div>';
+    if (!M.type) return h; if (!people()) return h + gapHtml() + (M.err ? '' : wait([[0, 'Loading the people…'], [6, 'Loading the people. The list is long.'], [15, 'Still loading. It is nearly there.']], M.asked || Date.now())); h += gapHtml();
+    if (form() && form().show.outside) h += '<div class="gnote2">This movie shoots outside the USA (' + esc(form().show.outside) + '). This contract prints US dollars only. For another currency use the show\'s sheet.</div>';
     if (!M.id) {
       h += '<input id="mkQ" type="search" maxlength="80" autocomplete="off" placeholder="Type a name" aria-label="Type a name" value="' + esc(M.q) + '"><div id="mkSug" class="mksug">' + sug() + '</div>';
       return h + (M.add ? newHtml() : '<button type="button" class="linkbtn mkleft" data-mk="add">+ Not listed. Click here to add a name.</button>');
     }
     h += '<div class="mkpicked"><span>✓ <strong>' + esc(M.name) + '</strong> · ' + esc(M.type) + '</span><button type="button" class="obtn" data-mk="clear">Change</button></div>'; if (!M.p) return h + (M.err ? '' : wait([[0, 'Opening ' + M.name + '…'], [6, 'Still opening ' + M.name + '…'], [15, 'This takes longer than usual. It goes on.']], M.asked || Date.now()));
-    h += '<div class="mkq">Do they work through their own company (an LLC)?</div>' + pills([['Individual', 'No'], ['LLC', 'Yes']], M.party, 'party'); if (!M.party) return h;
+    h += '<div class="mkq">Do they work through their own company (an LLC)?</div>' + pills([['Individual', 'No'], ['LLC', 'Yes']], M.party, 'party'); if (!M.party) return h; if (!form()) return h + (M.err ? '' : late());
     if (M.party === 'LLC') h += M.comps === false ? wait('Looking for their company…') : M.comps && M.comps.length > 1 ? '<div class="mkq">Which company?</div>' + pills(M.comps.map(function (c) { return [c.id, c.n]; }).concat([['', 'None of these']]), M.llc, 'llc') : '';
     var v = fields('vendor').filter(function (x) { return x.k !== 'FullName'; }), r = fields('recipient').filter(function (x) { return !/^(CreditAs|LegalName)$/.test(x.k) && !x.p; }), p = fields('recipient').filter(function (x) { return x.p; });
     return h + '<div class="mkgrid">' + v.concat(p).map(function (x) { return box(x); }).join('') + '</div><p class="ctnote">A change here goes into this contract only. Their record stays as it is.</p>' + (r.length ? '<details class="mkmore"' + (r.some(function (x) { return val(x); }) ? ' open' : '') + '><summary>Their agent, manager and lawyer</summary><div class="mkgrid">' + r.map(function (x) { return box(x); }).join('') + '</div></details>' : '');
   }
+  function late() { return wait([[0, 'Getting the rest of the contract ready…'], [8, 'Still getting it ready. It is nearly there.'], [20, 'This takes longer than usual. It goes on.']], M.since || Date.now()); }
   function sug() {
     var q = M.q.toLowerCase().trim(); if (!q) return ''; var L = people().list.filter(function (p) { return p[1].toLowerCase().indexOf(q) >= 0; }), s = L.slice(0, 12);
     return s.length ? s.map(function (p) { return '<button type="button" data-mk="pick" data-v="' + esc(p[0]) + '" data-n="' + esc(p[1].replace(/\s*✦\s*$/, '')) + '">' + esc(p[1].replace(/\s*✦\s*$/, '')) + (/✦/.test(p[1]) ? ' <em>new</em>' : '') + '</button>'; }).join('') + (L.length > 12 ? '<span>' + (L.length - 12) + ' more. Type more of the name.</span>' : '') : '<span>No one by that name yet.</span>';
@@ -131,19 +139,20 @@ var FxMake = (function () {
     return '<div class="mkadd"><strong>Add a name</strong><div class="mkgrid">' + i('first', 'First name') + i('middle', 'Middle name (optional)') + i('last', 'Last name') + i('email', 'Email', 'email', 120) + i('phone', 'Cell (optional)', 'tel', 40) + '</div>' + (M.type === 'Cast' ? pills([['actor', 'Actor'], ['actress', 'Actress']], a.cast, 'cast') : '') +
       (a.err ? '<div class="gerr" role="alert">' + esc(a.err) + '</div>' : '') + '<p class="ctnote">This adds the person to the list that every movie uses.</p><div class="mkbtns"><button type="button" class="bigbtn" data-mk="save"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Adding…' : 'Add and use this name') + '</button><button type="button" class="obtn" data-mk="noadd"' + (a.busy ? ' disabled' : '') + '>Cancel</button></div></div>';
   }
+  function first() { return M.type && M.id ? M.err ? '' : late() : '<p class="ctnote">Choose the person first.</p>'; }
   function job() {
-    var fo = form(); if (!fo) return '<h2>What\'s the job?</h2><p class="ctnote">Choose the person first.</p>'; var cur = get('RolePosition'), found = fo.jobs.some(function (j) { return j.l === cur && (!M.line || j.c === M.line); }), out = M.line === '?' || cur && !found, b = fo.budget, x = own();
+    var fo = form(); if (!fo) return '<h2>What\'s the job?</h2>' + first(); var cur = get('RolePosition'), found = fo.jobs.some(function (j) { return j.l === cur && (!M.line || j.c === M.line); }), out = M.line === '?' || cur && !found, b = fo.budget, x = own();
     return '<h2>What\'s the job?</h2><label class="mkf wide"><span>' + (M.type === 'Cast' ? 'Pick the part' : 'Pick the position') + '</span><select id="mkJob"><option value="">Choose</option><optgroup label="IN THE BUDGET">' + fo.jobs.map(function (j, i) { return '<option value="' + i + '"' + (j.l === cur && (!M.line || j.c === M.line) ? ' selected' : '') + '>' + esc(j.l) + (j.c ? ' · ' + esc(j.c) : '') + '</option>'; }).join('') + '</optgroup><optgroup label="NOT IN THE BUDGET"><option value="?"' + (out ? ' selected' : '') + '>' + (cur && !found ? esc(cur) : M.type === 'Cast' ? 'Another part' : 'Another position') + '</option></optgroup></select></label>' +
       (x ? '<div class="gnote2 mkwarn" id="mkOwn" role="alert"><span>⚠ ' + esc(x) + '</span></div>' : '') + (out ? '<div class="gnote2 mkwarn" role="alert"><span>⚠ This job is not in the budget. A contract needs a line in the budget first.</span>' + (b === 'locked' ? '<strong>The budget is locked. Ask the Studio to unlock it.</strong>' : b === 'waiting' ? '<strong>The budget is waiting for approval. Ask the Studio.</strong>' : '<button type="button" class="obtn" data-mk="line">Add a line</button><span>What you typed here stays. Come back when the line is there.</span>') + '</div>' : '') + (fo.jobs.length ? '' : '<p class="ctnote">There is no job in the budget yet.</p>');
   }
   function sum() { var t = total(); return !field('ProdDays') ? '<span>This contract names the rate, not a total.</span>' : '<span>Total in the contract</span><strong>' + (t ? money(t) : '–') + '</strong>'; }
   function pay() {
-    var fo = form(); if (!fo) return '<h2>Pay and dates</h2><p class="ctnote">Choose the person first.</p>'; var s = fo.show, c = field('CreditAs'), l = field('LegalName'), loc = field('LocationShoot'), row = function (n, L) { return '<div class="mkrow"><strong>' + n + '</strong><div class="mkgrid">' + L.map(function (x) { return box(x); }).join('') + '</div></div>'; };
+    var fo = form(); if (!fo) return '<h2>Pay and dates</h2>' + first(); var s = fo.show, c = field('CreditAs'), l = field('LegalName'), loc = field('LocationShoot'), row = function (n, L) { return '<div class="mkrow"><strong>' + n + '</strong><div class="mkgrid">' + L.map(function (x) { return box(x); }).join('') + '</div></div>'; };
     return '<h2>Pay and dates</h2><div class="mkpay">' + row('Production', [field('RateType'), field('Rate'), field('ProdDays')].filter(Boolean)) + '<div class="mktotal" id="mkTotal" aria-live="polite">' + sum() + '</div>' +
       PAYADD.map(rider).filter(Boolean).map(function (r) { var on = M.riders.indexOf(r.id) >= 0; return '<label class="mktick"><input type="checkbox" data-r="' + r.id + '"' + (on ? ' checked' : '') + '><span><strong>' + esc(addName(r)) + '</strong> ' + esc(addText(r)) + '</span></label>' + (on ? '<div class="mkgrid mkin">' + r.f.map(function (x) { return box(x); }).join('') + '</div>' : ''); }).join('') + '</div>' +
       '<div class="mkgrid"><div class="mkf"><span>First day</span><em>' + esc(s.start || 'Not set yet') + '</em></div><div class="mkf"><span>Last day</span><em>' + esc(s.end || 'Not set yet') + '</em></div>' + (loc ? box(loc) : '') + '</div><p class="ctnote">These are the shoot dates of the movie. The Studio sets them.</p>' + (c || l ? '<div class="mkgrid">' + [c, l].filter(Boolean).map(function (x) { return box(x); }).join('') + '</div><p class="ctnote">Name on screen is how the credits show them. Leave it empty and they fill it in when they sign.</p>' : '');
   }
-  function addons() { var fo = form(); return '<h2>Add-ons</h2>' + (fo ? '<p class="ctnote">Tick what\'s part of the deal. Each one adds the right section to the contract. Prep and Kit are already on Pay and dates.</p><input id="mkR" type="search" maxlength="60" autocomplete="off" placeholder="Search add-ons, e.g. per diem" aria-label="Search add-ons" value="' + esc(M.rq) + '"><div id="mkAdds">' + adds() + '</div>' : '<p class="ctnote">Choose the person first.</p>'); }
+  function addons() { var fo = form(); return '<h2>Add-ons</h2>' + (fo ? '<p class="ctnote">Tick what\'s part of the deal. Each one adds the right section to the contract. Prep and Kit are already on Pay and dates.</p><input id="mkR" type="search" maxlength="60" autocomplete="off" placeholder="Search add-ons, e.g. per diem" aria-label="Search add-ons" value="' + esc(M.rq) + '"><div id="mkAdds">' + adds() + '</div>' : first()); }
   function adds() {
     var fo = form(), q = M.rq.toLowerCase().trim(), h = fo.cats.map(function (c) {
       var L = fo.riders.filter(function (r) { return r.c === c && PAYADD.indexOf(r.id) < 0 && (!q || (addName(r) + ' ' + addText(r) + ' ' + r.n + ' ' + r.d).toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return addName(a).localeCompare(addName(b)); }); if (!L.length) return '';
@@ -235,7 +244,7 @@ var FxMake = (function () {
         var a = r.answers; V = null; M = fresh(a.type); M.party = a.party; M.llc = a.llcId || ''; M.line = a.line || ''; M.f = a.f || {}; M.riders = a.riders || []; M.from = r.from ? { key: r.from, id: r.id } : null; M.failed = r.from === key ? '' : key; M.step = 4; load(); pick(a.id, r.name, true); top(); }); };
     if (dirty()) question(go); else go();
   }
-  function begin() { V = null; M = fresh(''); showing = true; draw(); top(); FxApi.pre.warm('ctpeople:Cast', function () { return FxApi.contractPeople('Cast'); }); }      // while somebody chooses cast or crew, the server reads both lists (Change 703)
+  function begin() { V = null; M = fresh(''); showing = true; draw(); top(); ahead(); warmForm('Cast'); warmForm('Crew'); }      // while somebody chooses cast or crew
   function dirty() { return !!M && !!(M.id || M.add || Object.keys(M.f).length || M.riders.length); }
   // a contract that was started is thrown away only after a question
   function question(then) { if (ask) return; ask = then; var d = document.createElement('div'); d.id = 'mkAskHost'; d.innerHTML = askHtml(); document.body.appendChild(d); var end = function () { ask = null; d.remove(); }; d.querySelector('#mkStay').onclick = end; d.querySelector('#mkDrop').onclick = function () { end(); M = null; then(); }; d.querySelector('#mkStay').focus({ preventScroll: true }); }
@@ -277,6 +286,7 @@ var FxMake = (function () {
   }
   var showing = false, clock = 0; function begin0() { showing = true; V = null; draw(); top(); }
   return {
+    ahead: function () { if (mayMake()) ahead(); },
     host: function (p) { page = p; if (!p) { V = null; showing = !!(M && M.stale); } }, on: function () { return !!V || !!M && showing; }, paint: function (h) { paint(h); }, strip: strip, buttons: buttons, tie: tie, soon: SOON, why: function (c) { var t = why(c); return t && t + fix(c); },
     dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
   };

@@ -66,7 +66,7 @@ var FxContracts = (function () {
     var g = find(), q = function (s) { return X.host.querySelector(s); }; q('#ctTabs').innerHTML = tabsHtml(g); q('#ctNote').textContent = noteOf(); q('#ctList').innerHTML = listHtml(g); tie();
     if (focus) q('[data-ct="' + focus + '"]').focus({ preventScroll: true });
   }
-  function took(r) { X.err = ''; if (r && r.ok) X.d = r.on && Array.isArray(r.list) ? r : { on: false }; else X.err = r && r.error || 'The contracts could not be loaded.'; }
+  function took(r) { if (r && r.ok && r.on && r.make && window.FxMake) FxMake.ahead(); X.err = ''; if (r && r.ok) X.d = r.on && Array.isArray(r.list) ? r : { on: false }; else X.err = r && r.error || 'The contracts could not be loaded.'; }
   function show() {                                       // new data under the hands of somebody who is typing: only the list changes
     if (window.FxMake && FxMake.on() && X.d && X.d.on && !X.err) return;      // somebody is filling in or reading a contract: the list is drawn when they come back
     var a = document.activeElement; if (a && a.id === 'ctQ' && X.host.contains(a) && X.d && X.d.on && X.d.list.length && !X.err) part(); else paint();
