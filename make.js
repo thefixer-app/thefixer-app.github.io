@@ -55,6 +55,12 @@ var FxMake = (function () {
   function val(x) { return has(M.f, x.k) ? M.f[x.k] : start0(x.k) || (x.d !== undefined ? x.d : ''); }
   function get(k) { var x = field(k); return x ? val(x) : has(M.f, k) ? M.f[k] : ''; }
   function onFile(k) { var c = company(); return !!(c && /EIN/.test(k) ? c.file.indexOf(k) >= 0 : M.p && M.p.file.indexOf(k) >= 0); }
+  // a protected field: whether it is on file. Of a Social Security number and an EIN also the last four digits, cut on the server (Change 700); kept in memory only.
+  function filed(k) {
+    var two = k === 'SSN' || k === 'EIN', c = company(), src = c && k === 'EIN' ? c : M.p, e = src && src.ends && src.ends[k] || ''; if (!two) return onFile(k) ? 'On file' : 'They fill this in when they sign.';
+    if (k === 'EIN' && M.comps === false) return 'Looking for it…'; if (!onFile(k)) return 'Not on file. They fill it in when they sign.';
+    return e === 'odd' ? 'On file, but it does not look right. They correct it when they sign.' : 'On file' + (/^\d{4}$/.test(e) ? ', ends in ' + e : '') + '. They check it when they sign.';
+  }
   function num(v) { var n = Number(String(v).replace(/[$,\s]/g, '')); return isFinite(n) && n > 0 ? n : 0; }
   function money(n) { return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
   // the same sum as the contract prints
@@ -91,7 +97,7 @@ var FxMake = (function () {
   // ---- drawing ----
   function box(x, cls) {
     var v = val(x), id = 'mk_' + x.k;
-    if (x.p) return '<div class="mkf"><span>' + esc(lab(x)) + '</span><em>' + (onFile(x.k) ? 'On file' : 'They fill this in when they sign.') + '</em></div>';
+    if (x.p) return '<div class="mkf"><span>' + esc(lab(x)) + '</span><em>' + esc(filed(x.k)) + '</em></div>';
     var need = x.r && (x.s === 'lp' || x.k === 'Email') ? ' <b class="mkreq">needed</b>' : '';
     return '<label class="mkf ' + (cls || '') + '"><span>' + esc(x.k === 'ProdDays' ? weeks() : lab(x)) + need + '</span>' + (x.o ? '<select id="' + id + '" data-f="' + x.k + '"><option value="">Choose</option>' + x.o.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'
       : '<input id="' + id + '" data-f="' + x.k + '" type="' + (x.t === 'date' ? 'date' : x.k === 'Email' ? 'email' : 'text') + '"' + (/^(Rate|ProdDays)$/.test(x.k) ? ' inputmode="decimal"' : '') + ' maxlength="2000" autocomplete="off" value="' + esc(v) + '"' + (x.s === 'recipient' ? ' placeholder="They fill this in when they sign"' : '') + '>') + '</label>';
@@ -166,7 +172,7 @@ var FxMake = (function () {
     if (V.wait) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status" id="mkMaking"><div class="spin"></div><div data-turn="' + esc(JSON.stringify(makingWords())) + '" data-at="' + V.at + '">' + esc(turn(makingWords(), V.at)) + '</div><div class="ctnote">This can take a minute. You can close this page. Nothing is lost.</div></div></div>';
     if (V.err) return '<div class="ctpage mk">' + top + '<div class="box"><div class="gerr" role="alert">' + esc(V.err) + '</div><div class="mkbtns">' + (V.failed ? (mayMake() ? '<button type="button" class="bigbtn" data-mk="reopen">Open the answers again</button>' : '') : '<button type="button" class="bigbtn" data-mk="reload">Try again</button>') + '</div></div></div>';
     if (!V.doc) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status"><div class="spin"></div><div>Opening the contract…</div></div></div>';
-    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Draft</span><span class="sub" id="mkReady">' + esc(why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span><span class="sub">Read the whole contract before you send it. "On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns"><button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
+    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Draft</span><span class="sub" id="mkReady">' + esc(why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span><span class="sub">Read the whole contract before you send it. ' + (/\bends in \d{4}\b/.test(JSON.stringify(V.doc)) ? '"Ends in" and four digits stands for a number on file. The contract itself has the whole number, and they check it when they sign. ' : '') + '"On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns"><button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
   }
   function inList(id) { var c = FxApi.pre.get('contracts'); return id && c && c.v.list ? c.v.list.filter(function (x) { return x.id === id; })[0] || null : null; }
   function fix(c) { return (c.g.indexOf('c') >= 0 ? ' Add it in Globals, then ' : ' When it is there, ') + (c.a ? 'press Change and make the contract again.' : 'make the contract again in the show\'s sheet.'); }

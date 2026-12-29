@@ -1,5 +1,5 @@
 {
- "v": "699",
+ "v": "700",
  "files": {
   "api.js": "b921d4e10203be99efdd1b6d4bab37d234a41887d8f2a29304fda26dacdf2112",
   "app.css": "3e4b13ed584c1ce18599cbc26623f9c4b84fa5d8b929d017a124206e46efdd72",
@@ -13,9 +13,9 @@
   "icons/icon-192.png": "198dcd4152b25b226d142e0fdf93e94b771b08261629e94244042a66dc91f974",
   "icons/icon-512.png": "f84fffd29b07c2c46ba709dc85180e536849384e3798e706dd5237c94e08ea60",
   "icons/icon-maskable-512.png": "50a3028c49a405e2e70b66a448078bcee0cb58aa7e13cf09b7664e43bb1a21df",
-  "index.html": "d21bce88aad9eee313cb21f4ae0f15e3f00a9c1e82095289e7e98f55dd075a4a",
+  "index.html": "00af72e3c1eacf55ec1c4f8b23e4bc189ae72510db8fa547cd622bc62fd6d612",
   "install.js": "71a811046061dc439118d2e5945a2cb037db04e5596ab74d47e17f8d8aab1b0e",
-  "make.js": "eefff7e7a334d4661bbb015da1510be61fee90d98a46c5f893f8998cc653a0ad",
+  "make.js": "2c20b9cf7d67f8b4343c57289031c17ffa2f1f1cce112f4c83c0737e5006e74b",
   "manifest.webmanifest": "4889b9198769acb329781efb3d8419c92fd022c78c2bc512921c0481b64a4465",
   "print.js": "adb9d0a0dd27d79dbe8af80001647d3ff0c4948d78b75539d5bb45f505c2f2aa",
   "support.js": "5a62605fbc6e20bda1d232b41b252de2be7f000384a4babfa0147e5e4944e1aa",
