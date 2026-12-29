@@ -189,6 +189,7 @@
   }
   // Leaves the open screen first: unsaved changes are asked about, and only then something happens.
   function leaveScreen(to, then) {
+    if (S.view === 'app' && window.FxMake && /^(movies|signout)$/.test(to) && !FxMake.guard(function () { leaveScreen(to, then); })) return;      // a contract that was started stays while the person looks around in this movie, not longer (Change 698)
     if (S.view === 'app' && S.screen === 'Globals' && window.FxGlobals && !FxGlobals.guard(to, then)) return;
     if (S.view === 'app' && S.screen === 'Budget' && window.FxBudget && !FxBudget.guard(to, then)) return;
     then();
@@ -380,7 +381,7 @@
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
     on('ham', function () { S.menu = !S.menu; render(); });
     on('staleAgain', function () { load(); });
-    on('supExit', exitSupport); on('supFix', toggleFix);
+    on('supExit', function () { if (!window.FxMake || FxMake.guard(exitSupport)) exitSupport(); }); on('supFix', toggleFix);
     on('tour', function () { tourTo(0); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
@@ -443,7 +444,7 @@
   function endRefresh() { if (RF) { RF = null; hush(); } rfButtons(); }
   function turning() { return !!(RF || S.stale && S.wantNote); }      // a Refresh pressed during the first load counts too
   function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(turning())); }); }
-  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy()); }
+  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy() || window.FxMake && FxMake.running()); }
   function refreshNow() {
     if (RF || S.view !== 'app' || !S.data) return;
     if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); rfButtons(); return; }      // the first load is still on its way: that is the refresh
@@ -548,7 +549,7 @@
   // From the Budget page, the review and Unlock: also when the person is back on Home before the answer comes (Change 684)
   function budgetTold(a) { budgetNow(a); if (S.view === 'app' && S.screen === 'home') redraw(); }
   function unlockedNow() { var b = S.data && S.data.budget; if (b && b.state === 'approved') budgetTold({ state: 'draft', version: 0, last: b.last || (b.version ? { version: b.version, on: b.on } : undefined) }); }
-  function closeScreens() { if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); if (window.FxContracts) FxContracts.close(); }
+  function closeScreens() { if (window.FxMake) FxMake.drop(); if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); if (window.FxContracts) FxContracts.close(); }
   function fromHash() {
     var x = ''; try { x = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
     return ONE[x] && allowed(x) && (x !== 'Support' || isStudio()) ? x : 'home';
@@ -679,7 +680,7 @@
   }
 
   // ---------- a newer version loads by itself, as soon as nothing can be lost (Change 687) ----------
-  function unsaved() { return [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
+  function unsaved() { return !!window.FxMake && FxMake.dirty() || [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
   var UPD = 'fx_upd', newV = 0, ready = 0, preparing = 0, noPrep = {}, nextPrep = 0, blockedAt = 0, lastBlock = 0, touchAt = 0, loading = false, SW = typeof navigator !== 'undefined' && navigator.serviceWorker || null;
   var APPV = Number(FxApi.version);
   document.addEventListener('pointerdown', function () { touchAt = Date.now(); }, true); document.addEventListener('keydown', function () { touchAt = Date.now(); }, true);
@@ -687,6 +688,7 @@
   function tried(v) { if (v) { try { sessionStorage.setItem(UPD, String(v)); return sessionStorage.getItem(UPD) === String(v); } catch (e) { return false; } } try { return Number(sessionStorage.getItem(UPD)) || 0; } catch (e) { return Infinity; } }
   // Why a reload would lose something now ('' = it is safe), in the words of the notice.
   function why() {
+    if (window.FxMake && FxMake.dirty()) return 'Finish the contract you started first.';
     if (unsaved()) return 'Save your changes first.';
     if (running() || FxApi.working && FxApi.working()) return 'Something is still being saved or sent.';
     if (S.view === 'code') return 'Finish signing in first.';
