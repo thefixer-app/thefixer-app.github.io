@@ -37,10 +37,10 @@ var FxSend = (function () {
     FxApi.contractSend(me.id, me.again).then(function (r) {
       me.busy = false; if (r && r.ok) me.end = true; else { var lost = !r || r._net || !r.error; me.err = lost ? 'It is not known whether the contract was sent. Go back to the list and look, before you try again.' : r.error; me.done = lost || !!(r.done || r.unsure); me.off = !!(r && r.off); }
       if (P !== me) { if (me.end && page) page.renew(); return; }
-      if (me.end) { back('them'); return; } draw();
+      if (me.end) { back('them', me.id); return; } draw();
     });
   }
-  function back(tab) { P = null; if (tab && page) page.tab(tab); draw(); window.scrollTo(0, 0); if (page) { var h = document.querySelector('#ctList'); if (h && tab) h.insertAdjacentHTML('beforebegin', '<p class="ctnote" id="ctSentNow" role="status">It is on its way. One moment, the list is being renewed…</p>'); page.renew().then(function () { var e = document.getElementById('ctSentNow'); if (e) e.remove(); }); } }
+  function back(tab, id) { P = null; if (tab && page) page.tab(tab, id); draw(); window.scrollTo(0, 0); if (page) { var h = document.querySelector('#ctList'); if (h && tab) h.insertAdjacentHTML('beforebegin', '<p class="ctnote" id="ctSentNow" role="status">It is on its way. One moment, the list is being renewed…</p>'); page.renew().then(function () { var e = document.getElementById('ctSentNow'); if (e) e.remove(); }); } }
   function html() {
     var top = '<div class="mktop"><strong>' + esc([P.name, P.id].filter(Boolean).join(' · ')) + '</strong><button type="button" class="obtn" id="sdBack"' + (P.busy ? ' disabled' : '') + '>Back to the list</button></div>', m = P.m;
     var err = P.err ? '<div class="gerr" id="sdErr" role="alert">' + esc(P.err) + '</div>' : '';
