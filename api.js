@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter)|countersignView|studioSignView|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -245,7 +245,10 @@ var FxApi = (function () {
     contractSend: function (id, again) { return call('contractSend', { id: id, again: !!again }); },
     // countersigning (Change 722): the line producer's, or with studio = true the Studio's own (composer contracts)
     countersignView: function (id, studio) { return call(studio ? 'studioSignView' : 'countersignView', { id: id }); },
-    countersignDo: function (id, studio, name, seen) { return call(studio ? 'studioSign' : 'countersignDo', { id: id, name: name, agree: true, seen: seen }); },
+    countersignDo: function (id, studio, name, seen, sign) { return call(studio ? 'studioSign' : 'countersignDo', Object.assign({ id: id, name: name, agree: true, seen: seen }, sign)); },      // sign = { picture, save } or { use: 'saved' } (Change 725)
+    sigGet: function () { return call('sigGet'); },
+    sigSave: function (sig, ini) { return call('sigSave', { sig: sig, ini: ini }); },
+    sigDelete: function () { return call('sigDelete'); },
     unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },
     llcSearch: function (q) { return call('llcSearch', { q: q }); },
     llcPick: function (name) { return call('llcPick', { name: name }); },

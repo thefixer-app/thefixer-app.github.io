@@ -198,7 +198,7 @@
     then();
   }
   function askMovie() { leaveScreen('movies', function () { S.view = 'movies'; S.menu = false; S.tour = null; S.note = ''; render(); window.scrollTo(0, 0); }); }
-  function forgetMovie() { closeScreens(); endRefresh(); hush(); closeProfile(); S.me = null; S.updated = ''; loadSeq++; clearTimers(); if (window.FxReport && FxReport.forget) FxReport.forget(); if (window.FxSupportUI) FxSupportUI.reset(); S.data = null; S.home = null; S.support = null; S.stale = false; S.refreshFail = ''; S.menu = false; S.tour = null; S.note = ''; }
+  function forgetMovie() { closeScreens(); endRefresh(); hush(); closeProfile(); if (window.FxPad) FxPad.close(); S.me = null; S.updated = ''; loadSeq++; clearTimers(); if (window.FxReport && FxReport.forget) FxReport.forget(); if (window.FxSupportUI) FxSupportUI.reset(); S.data = null; S.home = null; S.support = null; S.stale = false; S.refreshFail = ''; S.menu = false; S.tour = null; S.note = ''; }
   function openMovie(key) {
     if (S.data && key === FxApi.movie()) { S.view = 'app'; render(); return; }
     if (S.data) { S.screen = 'home'; S.tab = 'start'; history.replaceState(null, '', location.pathname + location.search); }      // out of an open movie: Home of the other one. From the first question: the screen in the address
@@ -416,7 +416,8 @@
     prof.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Profile"><div class="mehead"><span class="mebadge big" aria-hidden="true">' + esc(initials(u)) + '</span><strong>Profile</strong><button type="button" id="pfX" class="mex" aria-label="Close Profile">✕</button></div>' +
       row('Name', u.name || wait) + row('Email', u.email || wait) + row('Role on this movie', roleWord(u.role) || wait) +
       (canSwitch() ? '<label class="merow"><span>Movie</span><select id="pfMovie">' + S.movies.map(function (m, i) { return '<option value="' + i + '"' + (m.key === FxApi.movie() ? ' selected' : '') + '>' + esc((m.title || 'Untitled movie').toUpperCase()) + '</option>'; }).join('') + '</select></label>' : row('Movie', title)) +
-      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">' + RFIC + ' Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + gmProf() + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">' + RFIC + ' Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + (sigOn() ? '<div class="mebtns"><button type="button" class="obtn" id="pfSig">My signature</button></div>' : '') + gmProf() + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+    var ms = document.getElementById('pfSig'); if (ms) ms.onclick = function () { closeProfile(); FxPad.open(); };
     var gs = document.getElementById('pfStop'); if (gs) gs.onclick = stopMail;
     var on = function (id, fn) { document.getElementById(id).onclick = fn; };
     on('pfX', function () { closeProfile(true); }); on('pfRf', function () { closeProfile(true); refreshNow(); }); on('out', function () { closeProfile(); leaveScreen('signout', signOut); });
@@ -430,6 +431,8 @@
   }
   // Change 720: "Stop contract mail", only when the open movie is on the sender list (Contracts says so) and never in Support.
   var gmSay = null;
+  // Change 725: "My signature", for the line producer and the Studio, on a movie with contracts, never in Support.
+  function sigOn() { var c = FxApi.pre.get('contracts'); return !S.support && /^(lp|studio)$/i.test(me().role || '') && !!(c && c.v && c.v.on); }
   function gmOn() { var c = FxApi.pre.get('contracts'), m = c && c.v && c.v.mail; return !S.support && m && m.gm && m.mine ? m : null; }
   function gmProf() {
     var m = gmOn(); if (!m && !gmSay) return '';
@@ -470,7 +473,7 @@
   function endRefresh() { if (RF) { RF = null; hush(); } rfButtons(); }
   function turning() { return !!(RF || S.stale && S.wantNote); }      // a Refresh pressed during the first load counts too
   function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(turning())); }); }
-  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy() || window.FxMake && FxMake.running() || window.FxSign && FxSign.running()); }
+  function running() { return !!(window.FxPad && FxPad.running() || window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy() || window.FxMake && FxMake.running() || window.FxSign && FxSign.running()); }
   function refreshNow() {
     if (RF || S.view !== 'app' || !S.data) return;
     if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); rfButtons(); return; }      // the first load is still on its way: that is the refresh

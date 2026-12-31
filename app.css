@@ -433,3 +433,12 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 @media (max-width:700px){.ctsort .gpill{min-height:44px}.cttop .tab{flex:1 1 auto}}
 /* countersigning (Change 722) */
 .sgok{border-radius:12px;padding:10px 14px;background:rgba(92,214,140,.15);color:#7fe0a5;font-weight:700}.sglist{margin-top:10px;font-weight:400;overflow-wrap:anywhere}.sglist ul{margin:4px 0 0 18px}.sg .mkdoc{max-height:65vh;overflow:auto}.sgagree{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.4;margin:6px 0 14px}.sgagree input{width:24px;height:24px;flex:none}.sgname{display:block;font-weight:700;margin-bottom:6px}.sg #sgName{width:100%;min-width:0;font-size:20px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit}.sgrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}.sgrow span{display:block;opacity:.8;overflow-wrap:anywhere}
+
+/* Change 725: drawing a signature */
+.fxpad{display:flex;flex-direction:column;gap:8px;margin-top:12px;text-align:left}.fxpadt{font-weight:700;font-size:15px}
+.fxpad canvas{display:block;width:100%;max-width:600px;aspect-ratio:3/1;box-sizing:border-box;background:#fff;border:2px dashed var(--acc);border-radius:10px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
+.fxpad.ini canvas{max-width:260px;aspect-ratio:2/1}
+.fxpadrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.fxpadrow .obtn,.fxpad>.obtn,#sgFresh{min-height:46px;font-size:16px;align-self:flex-start}
+.fxpadmsg{min-height:4.3em;line-height:1.4;font-size:14px;opacity:.85;flex:1 1 180px}.fxpadmsg.bad{color:#ffb4a8;font-weight:700;opacity:1}
+.fxsaved{display:block;width:100%;max-width:300px;background:#fff;border-radius:10px;margin:12px 0 8px}
+.sigpan .mehead strong{font-size:20px}

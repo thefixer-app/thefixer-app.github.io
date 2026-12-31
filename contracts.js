@@ -51,7 +51,7 @@ var FxContracts = (function () {
   function card(c) {
     var s = say(c, X.d.role);
     return '<div class="ctcard ct-' + hue(c) + '"><div class="ctwho"><strong>' + esc(name(c)) + '</strong><span>' + esc([c.j, c.k, c.n ? c.id : ''].filter(Boolean).join(' · ')) + '</span></div><span class="cttag">' + esc(word(c)) + '</span>' +
-      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ The mail has not left yet.' + (c.m === 'fail' ? ' It was tried several times. Look at it in the show\'s sheet.' : '') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + (window.FxSign ? FxSign.buttons(c, X.d) : '') + '</div>';
+      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ ' + (c.m === 'fail' ? 'One e-mail could not be sent. The Admin has been told.' : 'The mail has not left yet.') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + (window.FxSign ? FxSign.buttons(c, X.d) : '') + '</div>';
   }
   // ---- All: one line for each contract; pressing it opens its card underneath (Change 715) ----
   function key(c) { return c.id || '#' + X.d.list.indexOf(c); }

@@ -25,10 +25,30 @@ var FxSign = (function () {
     var me = P; me.err = ''; me.d = null; me.done = false;
     FxApi.countersignView(me.id, me.studio).then(function (r) { if (P !== me) return; if (r && r.ok) me.d = r; else { me.err = r && r.error || 'The contract could not be opened.'; me.done = !!(r && (r.done || r.notAllowed)); } draw(); });
   }
-  function ready() { return !!(P && P.d && P.agree && P.typed.trim().length > 1); }
+  // Change 725: the signature is drawn, or the person's own saved one. The pad is made once per contract and put back after every repaint.
+  function useSaved() { return !!(P && P.d && P.d.saved && !P.fresh); }
+  function ready() { return !!(P && P.d && P.agree && P.typed.trim().length > 1 && (useSaved() || P.pad && P.pad.good())); }
+  function buttonState() { var go = document.getElementById('sgGo'); if (go && P) go.disabled = !!P.busy || !ready(); }
+  function place(h) {
+    var at = h.querySelector('#sgPad'); if (!at) return;
+    var own = !P.d.support;
+    if (useSaved()) {
+      var im = document.createElement('img'), b = document.createElement('button'); im.className = 'fxsaved'; im.id = 'sgSaved'; im.src = P.d.saved; im.alt = 'Your saved signature';
+      b.type = 'button'; b.className = 'obtn'; b.id = 'sgFresh'; b.textContent = 'Draw it now instead'; b.disabled = !!P.busy; b.onclick = function () { if (!P.busy) { P.fresh = true; draw(); } };
+      at.appendChild(im); at.appendChild(b); return;
+    }
+    if (!P.pad) P.pad = FxPad.pad('sig', 'Your signature', buttonState);
+    P.pad.locked = !!P.busy; at.appendChild(P.pad.box);
+    if (own) {
+      var l = document.createElement('label'); l.className = 'sgagree'; l.innerHTML = '<input type="checkbox" id="sgSave"><span></span>';
+      l.lastChild.textContent = P.d.saved ? 'Replace my saved signature with this one' : 'Save it as my signature, for next time';
+      var c = l.firstChild; c.checked = !!P.keep; c.disabled = !!P.busy; c.onchange = function () { P.keep = c.checked; }; at.appendChild(l);
+    }
+  }
   function send() {
-    var me = P; if (!me || me.busy || me.end || me.done || !ready()) return; me.busy = true; me.err = ''; me.say = ''; draw();
-    FxApi.countersignDo(me.id, me.studio, me.typed.trim(), me.d.seen).then(function (r) {
+    var me = P; if (!me || me.busy || me.end || me.done || !ready()) return; var sign = useSaved() ? { use: 'saved' } : { picture: me.pad.png(), save: !!me.keep };
+    me.busy = true; me.err = ''; me.say = ''; draw();
+    FxApi.countersignDo(me.id, me.studio, me.typed.trim(), me.d.seen, sign).then(function (r) {
       me.busy = false;
       if (r && r.ok) me.end = r;
       else {
@@ -55,16 +75,16 @@ var FxSign = (function () {
     if (P.err && (!d || P.done)) return wrap('<div class="box">' + err + (P.done ? '' : '<div class="mkbtns"><button type="button" class="bigbtn" id="sgLook">Try again</button></div>') + '</div>');
     if (!d) return wrap('<div class="loadbox" role="status"><div class="spin"></div><div>Opening the signed contract…</div></div>');
     return wrap((P.say ? '<div class="gnote2" role="alert">' + esc(P.say) + '</div>' : '') + (d.test ? '<div class="gnote2">This is a test movie. The copies go to the Studio\'s test address only.</div>' : '') + check(d.tamper) +
-      '<div class="box"><span class="h">Read the whole contract</span><span class="sub">"On file" stands for numbers and details that only the contract itself shows. Your signature goes under it.</span></div>' +
+      '<div class="box"><span class="h">Read the whole contract</span><span class="sub">"On file" stands for numbers and details that only the contract itself shows. Your signature goes into it.</span></div>' +
       '<article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The signed contract">' + FxMake.blocks(d.doc) + '</article>' +
-      (d.mail ? '<div class="box sgsign"><span class="h">Countersign</span><label class="sgagree"><input type="checkbox" id="sgAgree"' + (P.agree ? ' checked' : '') + (P.busy ? ' disabled' : '') + '><span>I have read this contract' + (d.tamper.s === 'changed' ? ' and the changes' : '') + ', and I approve it. My typed name is my signature.</span></label>' +
-        '<label class="sgname" for="sgName">Type your full legal name</label><input type="text" id="sgName" maxlength="120" autocomplete="name" value="' + esc(P.typed) + '"' + (P.busy ? ' readonly' : '') + '>' + err +
+      (d.mail ? '<div class="box sgsign"><span class="h">Countersign</span><label class="sgagree"><input type="checkbox" id="sgAgree"' + (P.agree ? ' checked' : '') + (P.busy ? ' disabled' : '') + '><span>I have read this contract' + (d.tamper.s === 'changed' ? ' and the changes' : '') + ', and I approve it. My drawn signature is my electronic signature.</span></label>' +
+        '<label class="sgname" for="sgName">Your full legal name (printed under your signature)</label><input type="text" id="sgName" maxlength="120" autocomplete="name" value="' + esc(P.typed) + '"' + (P.busy ? ' readonly' : '') + '><div id="sgPad"></div>' + err +
         '<div class="mkbtns"><button type="button" class="bigbtn" id="sgGo"' + (P.busy || !ready() ? ' disabled' : '') + '>' + (P.busy ? 'Filing… this can take a minute' : 'Countersign and file') + '</button></div></div>'
         : '<div class="box"><div class="gnote2" id="sgNoMail">Contract mail is not set up for this movie, so it cannot be countersigned here. Use the link in your email.</div></div>'));
   }
   function paint(h) {
     if (!P) return; h.innerHTML = html(); var q = function (id) { return h.querySelector('#' + id); }, on = function (id, f) { var e = q(id); if (e) e.onclick = f; };
-    on('sgBack', function () { if (!P.busy) back(); }); on('sgLook', function () { look(); draw(); }); on('sgGo', send);
+    on('sgBack', function () { if (!P.busy) back(); }); on('sgLook', function () { look(); draw(); }); on('sgGo', send); place(h);
     var name = q('sgName'), box = q('sgAgree'), go = q('sgGo');
     if (name) name.oninput = function () { P.typed = name.value; go.disabled = P.busy || !ready(); };
     if (box) box.onchange = function () { P.agree = box.checked; go.disabled = P.busy || !ready(); };
@@ -100,7 +120,7 @@ var FxSign = (function () {
     approvalsOpen: function () { return !!AP; },
     renew: function () { return AP && !P ? load(true).then(function () { return { ok: true }; }) : Promise.resolve({ ok: true }); },
     running: function () { return !!(P && P.busy); },
-    dirty: function () { return !!(P && !P.end && !P.done && (P.typed.trim() || P.busy)); },
+    dirty: function () { return !!(P && !P.end && !P.done && (P.typed.trim() || P.pad && P.pad.drawn() || P.busy)); },
     drop: function () { P = null; AP = null; },
     _state: function () { return P; }
   };
