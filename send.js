@@ -32,7 +32,7 @@ var FxSend = (function () {
   function openAsk() {
     closeAsk(); ask = document.createElement('div'); ask.className = 'mewrap'; document.body.appendChild(ask);
     ask.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Contract mail"><div class="mehead"><strong>Contract mail</strong></div><p>' + esc(ASK) + '</p>' +
-      '<p class="note">Google may show a box for sending. Leave it ticked. Choose the account with the email address you sign in to The Fixer with.</p><div id="gmOut" role="status"></div>' +
+      '<p class="note">Choose the account with the email address you sign in to The Fixer with. On Google\'s page, tick the box "Send email on your behalf", then press Continue.</p><div id="gmOut" role="status"></div>' +
       '<div class="mebtns"><button type="button" class="bigbtn" id="gmYes">I agree</button><button type="button" class="obtn" id="gmNo">Not now</button></div></div>';
     var yes = ask.querySelector('#gmYes'), no = ask.querySelector('#gmNo'), out = ask.querySelector('#gmOut');
     no.onclick = closeAsk; ask.onclick = function (e) { if (e.target === ask) closeAsk(); }; ask.onkeydown = function (e) { if (e.key === 'Escape') closeAsk(); };
