@@ -341,7 +341,7 @@
     if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
     if (x === 'Contracts' && ctShow()) return crumb(x) + '<div id="contractsHost"></div>';
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
-    return crumb(x) + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+    return crumb(x) + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + (gmHelp()) + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
@@ -403,7 +403,7 @@
   var RFIC = '<svg class="rfic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.7"/><path d="M20 3.6v5.1h-5.1"/></svg>';
   function refreshBtn(k) { return '<button type="button" class="rfbtn" id="rf' + k + '" aria-label="Refresh"' + (k === 'Top' ? ' title="Refresh"' : '') + ' aria-busy="' + turning() + '">' + RFIC + '</button>'; }
   var prof = null;                                       // the open Profile; it lives beside #app, so a redraw underneath does not touch it
-  function openProfile() { if (S.view !== 'app' || !S.data) return; closeProfile(); prof = document.createElement('div'); prof.id = 'fxprof'; prof.className = 'mewrap'; document.body.appendChild(prof); drawProfile(); prof.querySelector('#pfX').focus(); }
+  function openProfile() { if (S.view !== 'app' || !S.data) return; closeProfile(); gmSay = null; prof = document.createElement('div'); prof.id = 'fxprof'; prof.className = 'mewrap'; document.body.appendChild(prof); drawProfile(); prof.querySelector('#pfX').focus(); }
   function closeProfile(back) { if (!prof) return; prof.remove(); prof = null; if (back) { var b = ['meTop', 'mePh'].map(function (i) { return document.getElementById(i); }).filter(function (e) { return e && e.offsetWidth; })[0]; if (b) b.focus({ preventScroll: true }); } }
   function drawProfile() {
     if (!prof || !S.data) return;
@@ -412,12 +412,34 @@
     prof.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Profile"><div class="mehead"><span class="mebadge big" aria-hidden="true">' + esc(initials(u)) + '</span><strong>Profile</strong><button type="button" id="pfX" class="mex" aria-label="Close Profile">✕</button></div>' +
       row('Name', u.name || wait) + row('Email', u.email || wait) + row('Role on this movie', roleWord(u.role) || wait) +
       (canSwitch() ? '<label class="merow"><span>Movie</span><select id="pfMovie">' + S.movies.map(function (m, i) { return '<option value="' + i + '"' + (m.key === FxApi.movie() ? ' selected' : '') + '>' + esc((m.title || 'Untitled movie').toUpperCase()) + '</option>'; }).join('') + '</select></label>' : row('Movie', title)) +
-      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">' + RFIC + ' Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+      '<div class="mebtns"><button type="button" class="obtn" id="pfRf">' + RFIC + ' Refresh</button><button type="button" class="obtn" id="out">Sign out</button></div>' + gmProf() + (S.updated ? '<div class="note">Updated at ' + esc(S.updated) + '</div>' : '') + '</div>';
+    var gs = document.getElementById('pfStop'); if (gs) gs.onclick = stopMail;
     var on = function (id, fn) { document.getElementById(id).onclick = fn; };
     on('pfX', function () { closeProfile(true); }); on('pfRf', function () { closeProfile(true); refreshNow(); }); on('out', function () { closeProfile(); leaveScreen('signout', signOut); });
     var mv = document.getElementById('pfMovie'); if (mv) mv.onchange = function () { var k = S.movies[+mv.value].key; closeProfile(); if (k !== FxApi.movie()) leaveScreen('movies', function () { openMovie(k); }); };      // Profile is drawn new the next time, so after "Stay here" it shows the movie that is really open
     prof.onclick = function (e) { if (e.target === prof) closeProfile(true); };
     if (had && document.getElementById(had)) document.getElementById(had).focus();
+  }
+  function gmHelp() {
+    var c = FxApi.pre.get('contracts'), m = c && c.v && c.v.mail; if (!m || !m.gm) return '';
+    return '<div class="box"><span class="h">Contract mail</span><span class="sub">To switch it off: open Profile and press Stop contract mail. You can also remove it at myaccount.google.com/linkedapps: choose The Fixer, See details, Remove access. To have your data deleted, write to 6DSCinema@gmail.com from your own address and say what you want deleted.</span></div>';
+  }
+  // Change 720: "Stop contract mail", only when the open movie is on the sender list (Contracts says so) and never in Support.
+  var gmSay = null;
+  function gmOn() { var c = FxApi.pre.get('contracts'), m = c && c.v && c.v.mail; return !S.support && m && m.gm && m.mine ? m : null; }
+  function gmProf() {
+    var m = gmOn(); if (!m && !gmSay) return '';
+    return '<div class="merow"><span>Contract mail</span><strong>' + esc(gmSay || (m.on ? 'On' : 'Off')) + '</strong></div>' + (m && m.on && !gmSay ? '<div class="mebtns"><button type="button" class="obtn" id="pfStop">Stop contract mail</button></div>' : '') + '<div class="note">How to switch it off or have data deleted: see Help.</div>';
+  }
+  function stopMail() {
+    if (!window.confirm('Stop contract mail? Contracts, reminders and signed copies will not leave from your Gmail any more, on all your new shows.')) return;
+    gmSay = 'Stopping…'; drawProfile();
+    FxApi.mailStop().then(function (r) {
+      var c = FxApi.pre.get('contracts');
+      if (r && r.ok) { if (c && c.v && c.v.mail) { c.v.mail.on = false; c.v.mail.why = 'never'; } gmSay = r.google ? null : 'Off here. Also remove it at myaccount.google.com/linkedapps.'; }
+      else gmSay = r && r.error || 'It is not known whether it is off. Try again.';
+      drawProfile();
+    });
   }
   document.addEventListener('keydown', function (e) {
     if (!prof) return;

@@ -239,6 +239,8 @@ var FxApi = (function () {
     contractAnswers: function (key) { return call('contractAnswers', { key: key }); },
     contractView: function (key) { return call('contractView', { key: key }); },
     contractDrop: function (key) { return call('contractDrop', { key: key }); },
+    mailBegin: function () { return call('mailBegin'); },      // Change 720: the address of Google's window
+    mailStop: function () { return call('mailStop'); },
     contractLetter: function (id, again) { return call('contractLetter', { id: id, again: !!again }); },      // what would leave; nothing is sent (Change 712)
     contractSend: function (id, again) { return call('contractSend', { id: id, again: !!again }); },
     unlock: function (area, reason) { return call('unlock', { area: area, reason: reason }); },

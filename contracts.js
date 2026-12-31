@@ -19,6 +19,7 @@ var FxContracts = (function () {
   function hue(c) { return sending(c) && c.late ? 'o' : HUE[c.s] || 'x'; }
   function waiting(c, role) {                             // what stands under Sending; late = the mail has waited 20 minutes (Change 715)
     var off = X && X.d && X.d.mail && !X.d.mail.on, mine = /^lp$/i.test(role) && !(window.FxApp && FxApp.state.support), on = 'Docs > Contracts > Switch on contract mail';
+    if (X && X.d && X.d.mail && X.d.mail.gm && off) return (c.late ? 'Not sent yet. ' : 'It has not left. ') + (mine ? 'Contract mail is off. Switch it on or approve it again above.' : 'Contract mail is off. The line producer switches it on in Contracts.');      // Change 720
     if (!c.late) return off ? 'It has not left. Contract mail is off.' : 'Sending.';
     if (off) return 'Not sent yet. Contract mail is off. ' + (mine ? 'Open the show\'s sheet on a computer and choose ' + on + '.' : 'The line producer switches it on in the show\'s sheet: ' + on + '.');
     return 'Not sent yet. Press Refresh to look again. If it still says this, tell the Admin. Do not send it from the show\'s sheet as well, or it can arrive twice.';
@@ -50,7 +51,7 @@ var FxContracts = (function () {
   function card(c) {
     var s = say(c, X.d.role);
     return '<div class="ctcard ct-' + hue(c) + '"><div class="ctwho"><strong>' + esc(name(c)) + '</strong><span>' + esc([c.j, c.k, c.n ? c.id : ''].filter(Boolean).join(' · ')) + '</span></div><span class="cttag">' + esc(word(c)) + '</span>' +
-      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ The mail has not left yet.' + (c.m === 'fail' ? ' It was tried several times. Look at it in the show\'s sheet.' : '') + '</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + '</div>';
+      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ The mail has not left yet.' + (c.m === 'fail' ? ' It was tried several times. Look at it in the show\'s sheet.' : '') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + '</div>';
   }
   // ---- All: one line for each contract; pressing it opens its card underneath (Change 715) ----
   function key(c) { return c.id || '#' + X.d.list.indexOf(c); }

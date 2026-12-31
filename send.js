@@ -11,13 +11,44 @@ var FxSend = (function () {
   // ---- the light above the list ----
   function aged(m) { var c = FxApi.pre.get('contracts'), k = c && c.at ? Math.floor((Date.now() - c.at) / 60000) : 0; return !(m.min >= 0) || !k ? m : m.on && m.min + k >= 30 ? { on: false, why: 'unknown' } : Object.assign({}, m, { min: m.min + k }); }      // a page that has been open for a while
   function light(d) {
-    var m = d.mail; if (!m) return ''; m = aged(m);
+    var m = d.mail; if (!m) return ''; if (m.gm) return gmLight(d, m); m = aged(m);
     if (m.on) return '<p class="ctlight on" id="ctLight"><i></i><span>Contract mail: on, last seen ' + esc(ago(m.min)) + '.</span></p>';
     if (m.why === 'unknown') return '<p class="ctlight" id="ctLight"><i></i><span>It is not known whether contract mail is on. Press Refresh to try again.</span></p>';
     var mine = lp(d), how = m.why === 'lp' ? 'This movie has a new line producer. ' : m.min >= 0 ? 'It was last seen ' + ago(m.min) + '. ' : '';
     return '<div class="ctlight" id="ctLight"><i></i><div><strong>Contract mail is off.</strong> <span>' + esc(how + (mine ? 'Contracts leave from your own email. Switch it on once: open the show\'s sheet on a computer and choose Docs > Contracts > Switch on contract mail. Then come back and press Refresh.' : 'The line producer switches it on in the show\'s sheet: Docs > Contracts > Switch on contract mail.')) + '</span></div>' + (m.link ? '<a class="obtn" id="ctSheet" target="_blank" rel="noopener noreferrer" href="' + esc(m.link) + '">Open the show\'s sheet</a>' : '') + '</div>';
   }
-  function tick() { var e = document.getElementById('ctLight'), d = data(); if (e && d && d.mail) { var t = light(d), b = e.querySelector('a'); if (!(b && b === document.activeElement) && t) e.outerHTML = t; } }
+  // ---- a show on the sender list (Change 720): one Google approval, no timer ----
+  var ASK = 'The Fixer will ask Google for permission to send mail as you. It is used only for mail about contracts on your new shows, including reminders and notices that go by themselves. It cannot read your mail. 6DS Cinema LLC keeps your address and a key until you switch this off.';      // B25, word for word
+  function gmLight(d, m) {
+    if (m.on) return '<p class="ctlight on" id="ctLight"><i></i><span>Contract mail: on. Contracts leave from ' + (m.mine ? 'your own' : 'the line producer\'s') + ' Gmail.</span></p>';
+    if (m.why === 'unknown') return '<p class="ctlight" id="ctLight"><i></i><span>It is not known whether contract mail is on. Press Refresh to try again.</span></p>';
+    var mine = m.mine && lp(d), again = m.why === 'ended';
+    var say = mine ? (again ? 'Google no longer accepts the approval. Approve again. Mail that is waiting has not been sent.' : 'Contracts leave from your own Gmail. Approve it once, for all your new shows.')
+      : 'The line producer switches it on here, in Contracts.';
+    return '<div class="ctlight" id="ctLight"><i></i><div><strong>' + (again ? 'Contract mail: approve again.' : 'Contract mail is off.') + '</strong> <span>' + esc(say) + '</span></div>' + (mine ? '<button type="button" class="obtn" data-gm="1">' + (again ? 'Approve again' : 'Switch on contract mail') + '</button>' : '') + '</div>';
+  }
+  var ask = null;                                           // the explanation before Google's window
+  function closeAsk() { if (!ask) return; ask.remove(); ask = null; var b = document.querySelector('[data-gm]'); if (b) b.focus(); }
+  function openAsk() {
+    closeAsk(); ask = document.createElement('div'); ask.className = 'mewrap'; document.body.appendChild(ask);
+    ask.innerHTML = '<div class="mepan" role="dialog" aria-modal="true" aria-label="Contract mail"><div class="mehead"><strong>Contract mail</strong></div><p>' + esc(ASK) + '</p>' +
+      '<p class="note">Google may show a box for sending. Leave it ticked. Choose the account with the email address you sign in to The Fixer with.</p><div id="gmOut" role="status"></div>' +
+      '<div class="mebtns"><button type="button" class="bigbtn" id="gmYes">I agree</button><button type="button" class="obtn" id="gmNo">Not now</button></div></div>';
+    var yes = ask.querySelector('#gmYes'), no = ask.querySelector('#gmNo'), out = ask.querySelector('#gmOut');
+    no.onclick = closeAsk; ask.onclick = function (e) { if (e.target === ask) closeAsk(); }; ask.onkeydown = function (e) { if (e.key === 'Escape') closeAsk(); };
+    yes.onclick = function () {
+      var mine = ask; yes.disabled = true; out.textContent = 'One moment…';
+      FxApi.mailBegin().then(function (r) {
+        if (ask !== mine) return;
+        if (!r || !r.ok || !/^https:\/\/accounts\.google\.com\//.test(r.url)) { yes.disabled = false; out.textContent = r && r.error || 'That did not work. Try again.'; return; }
+        yes.remove(); no.textContent = 'Close';
+        out.innerHTML = '<p><a class="bigbtn" id="gmGo" target="_blank" rel="noopener" href="' + esc(r.url) + '">Continue to Google</a></p><p class="note">This link works for ten minutes. When the new page says contract mail is on, come back and press Refresh.</p>';
+      });
+    };
+    yes.focus();
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-gm]')) openAsk(); });
+  function tick() { var e = document.getElementById('ctLight'), d = data(); if (e && d && d.mail && !d.mail.gm) { var t = light(d), b = e.querySelector('a'); if (!(b && b === document.activeElement) && t) e.outerHTML = t; } }
   setInterval(tick, 30000);
   // ---- on a card, and under the finished contract ----
   function button(c, cls) {
@@ -52,5 +83,5 @@ var FxSend = (function () {
       '<div class="mkbtns">' + (P.done || P.off ? '' : '<button type="button" class="bigbtn" id="sdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Sending…' : P.again ? 'Send again' : 'Send') + '</button>') + '</div></div></div>';
   }
   function paint(h) { h.innerHTML = html(); var on = function (id, f) { var e = h.querySelector('#' + id); if (e) e.onclick = f; }; on('sdBack', function () { if (!P.busy) back(P.done || P.off ? 'you' : ''); }); on('sdLook', function () { look(); draw(); }); on('sdGo', send); }
-  return { light: light, button: button, buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint, host: function (p) { page = p; if (!p) P = null; }, _state: function () { return P; }, _tick: tick };
+  return { closeAsk: closeAsk, light: light, button: button, buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint, host: function (p) { page = p; if (!p) { P = null; closeAsk(); } }, _state: function () { return P; }, _tick: tick };
 })();
