@@ -292,6 +292,6 @@ var FxMake = (function () {
   return {
     ahead: function () { if (mayMake()) ahead(); }, away: away, reading: function () { return !!(V && V.doc && !M); },
     host: function (p) { page = p; if (!p) { V = null; showing = !!(M && M.stale); } }, on: function () { return !!V || !!M && showing; }, paint: function (h) { paint(h); }, strip: strip, buttons: buttons, tie: tie, soon: SOON, why: function (c) { var t = why(c); return t && t + fix(c); },
-    dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
+    blocks: blocks, dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
   };
 })();

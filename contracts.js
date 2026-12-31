@@ -51,7 +51,7 @@ var FxContracts = (function () {
   function card(c) {
     var s = say(c, X.d.role);
     return '<div class="ctcard ct-' + hue(c) + '"><div class="ctwho"><strong>' + esc(name(c)) + '</strong><span>' + esc([c.j, c.k, c.n ? c.id : ''].filter(Boolean).join(' · ')) + '</span></div><span class="cttag">' + esc(word(c)) + '</span>' +
-      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ The mail has not left yet.' + (c.m === 'fail' ? ' It was tried several times. Look at it in the show\'s sheet.' : '') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + '</div>';
+      '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ The mail has not left yet.' + (c.m === 'fail' ? ' It was tried several times. Look at it in the show\'s sheet.' : '') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + (window.FxSign ? FxSign.buttons(c, X.d) : '') + '</div>';
   }
   // ---- All: one line for each contract; pressing it opens its card underneath (Change 715) ----
   function key(c) { return c.id || '#' + X.d.list.indexOf(c); }
@@ -80,6 +80,7 @@ var FxContracts = (function () {
     if (X.err) { h.innerHTML = '<div class="loadbox"><div role="alert">' + esc(X.err) + '</div><div class="tryrow"><button type="button" class="bigbtn" id="ctAgain">Try again</button>' + (window.FxReport ? FxReport.link(X.err) : '') + '</div></div>'; h.querySelector('#ctAgain').onclick = function () { X.err = ''; get(); paint(); }; return; }
     if (!d) { h.innerHTML = '<div class="loadbox" role="status"><div class="spin"></div><div>Loading the contracts…</div></div>'; return; }
     if (!d.on) { h.innerHTML = '<span class="soon">COMING NEXT</span>'; return; }
+    if (window.FxSign && FxSign.on()) { FxSign.paint(h); return; }      // Change 722
     if (window.FxSend && FxSend.on()) { FxSend.paint(h, d); return; }
     if (window.FxMake && FxMake.on()) { FxMake.paint(h); if (window.FxSend) FxSend.tie(h, d); return; }
     var top = d.make && window.FxMake ? (window.FxSend ? FxSend.light(d) : '') + FxMake.strip(d) : '', soon = d.make ? top : '<p class="ctnote" id="ctSoon">Making and sending contracts comes next. Until then use the show\'s sheet.</p>';
@@ -90,7 +91,7 @@ var FxContracts = (function () {
     h.querySelector('#ctQ').oninput = function () { X.q = this.value; part(); }; tie();
   }
   function noteOf() { return TABS.filter(function (t) { return t[0] === X.tab; })[0][2]; }
-  function tie() { if (X.d.make && window.FxMake) FxMake.tie(X.host, X.d); if (window.FxSend) FxSend.tie(X.host, X.d); X.host.querySelectorAll('[data-ct]').forEach(function (b) { b.onclick = function () { X.tab = b.getAttribute('data-ct'); part('[data-ct="' + X.tab + '"]'); }; });
+  function tie() { if (window.FxSign) FxSign.tie(X.host, X.d); if (X.d.make && window.FxMake) FxMake.tie(X.host, X.d); if (window.FxSend) FxSend.tie(X.host, X.d); X.host.querySelectorAll('[data-ct]').forEach(function (b) { b.onclick = function () { X.tab = b.getAttribute('data-ct'); part('[data-ct="' + X.tab + '"]'); }; });
     X.host.querySelectorAll('[data-sort]').forEach(function (b) { b.onclick = function () { var s = b.getAttribute('data-sort'); X.up = X.sort === s ? !X.up : false; X.sort = s; part('[data-sort="' + s + '"]'); }; });
     X.host.querySelectorAll('[data-row]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-row'); X.open = X.open === k ? '' : k; part(rowSel(k)); }; });
   }
@@ -101,6 +102,7 @@ var FxContracts = (function () {
   }
   function took(r) { if (r && r.ok && r.on && r.make && window.FxMake) FxMake.ahead(); X.err = ''; if (r && r.ok) X.d = r.on && Array.isArray(r.list) ? r : { on: false }; else X.err = r && r.error || 'The contracts could not be loaded.'; }
   function show() {                                       // new data under the hands of somebody who is typing: only the list changes
+    if (window.FxSign && FxSign.on() && X.d && X.d.on && !X.err) return;
     if (window.FxSend && FxSend.on() && X.d && X.d.on && !X.err) return;
     if (window.FxMake && FxMake.on() && X.d && X.d.on && !X.err) { if (FxMake.reading()) { var D = document.getElementById('mkDoc'), y = D ? D.scrollTop : 0, w = window.scrollY; paint(); D = document.getElementById('mkDoc'); if (D) D.scrollTop = y; window.scrollTo(0, w); } return; }      // somebody is filling in or reading a contract: the list is drawn when they come back
     var a = document.activeElement; if (a && a.id === 'ctQ' && X.host.contains(a) && X.d && X.d.on && X.d.list.length && !X.err) return part();
@@ -110,7 +112,7 @@ var FxContracts = (function () {
     var mine = X; (FxApi.pre.pending('contracts') || FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (X !== mine) return; took(r); show(); if (r && r.ok && window.FxApp && FxApp.contracts) FxApp.contracts(r); });
   }
   function open(el) {
-    X = { host: el, d: null, tab: want, q: '', err: '', sort: 'date', up: false, open: '' }; want = ''; var P = { paint: function () { if (X && X.d) paint(); }, renew: function () { return renew().then(function (r) { if (r && r.apply) r.apply(); return r; }); }, tab: function (t, id) { if (!X) return; X.q = ''; if (!X.tab || X.tab === 'all') { X.tab = 'all'; if (id) X.open = id; } else X.tab = t; } }; if (window.FxMake) FxMake.host(P); if (window.FxSend) FxSend.host(P);      // tab(): whoever sent from All stays there, with that card open
+    X = { host: el, d: null, tab: want, q: '', err: '', sort: 'date', up: false, open: '' }; want = ''; var P = { paint: function () { if (X && X.d) paint(); }, renew: function () { return renew().then(function (r) { if (r && r.apply) r.apply(); return r; }); }, tab: function (t, id) { if (!X) return; X.q = ''; if (!X.tab || X.tab === 'all') { X.tab = 'all'; if (id) X.open = id; } else X.tab = t; } }; if (window.FxMake) FxMake.host(P); if (window.FxSign) FxSign.host(P); if (window.FxSend) FxSend.host(P);      // tab(): whoever sent from All stays there, with that card open
     var c = FxApi.pre.get('contracts'); if (c) took(c.v);
     if (!c || Date.now() - c.at > cold) { if (c) FxApi.pre.forget('contracts'); get(); }
     paint();
@@ -123,5 +125,5 @@ var FxContracts = (function () {
     renew().then(function (r) { if (r && r.apply) r.apply(); });
   }
   setInterval(look, 30000);
-  return { _tick: look, open: open, rehost: function (el) { X.host = el; paint(); }, close: function () { X = null; if (window.FxMake) FxMake.host(null); if (window.FxSend) FxSend.host(null); }, isOpen: function () { return !!X; }, ready: function () { return !!X && !!(X.d || X.err); }, renew: renew, todo: todo, keep: function () { return X ? X.tab : ''; }, wantTab: function (t) { want = /^(all|you|them|done|closed)$/.test(t) ? t : ''; }, _state: function () { return X; } };
+  return { _tick: look, open: open, rehost: function (el) { X.host = el; paint(); }, close: function () { X = null; if (window.FxMake) FxMake.host(null); if (window.FxSend) FxSend.host(null); if (window.FxSign) FxSign.host(null); }, isOpen: function () { return !!X; }, ready: function () { return !!X && !!(X.d || X.err); }, renew: renew, todo: todo, keep: function () { return X ? X.tab : ''; }, wantTab: function (t) { want = /^(all|you|them|done|closed)$/.test(t) ? t : ''; }, _state: function () { return X; } };
 })();

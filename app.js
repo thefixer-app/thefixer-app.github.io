@@ -103,6 +103,9 @@
     var ch = document.getElementById('contractsHost');
     if (ch) { if (FxContracts.isOpen()) FxContracts.rehost(ch); else FxContracts.open(ch); }
     else if (window.FxContracts && FxContracts.isOpen()) FxContracts.close();
+    var sg = document.getElementById('signHost');      // Change 722: the Studio's countersigns on Approvals
+    if (sg && window.FxSign) FxSign.approvals(sg);
+    else if (window.FxSign && FxSign.approvalsOpen()) FxSign.leaveApprovals();
   }
 
   // Drawn at once on every open. After 6 s it explains the wait; after 25 s it offers Try again.
@@ -341,6 +344,7 @@
     if (x === 'Globals') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Globals</span></div><div id="globalsHost"></div>';
     if (x === 'Contracts' && ctShow()) return crumb(x) + '<div id="contractsHost"></div>';
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
+    if (x === 'Approvals' && window.FxSign && ctShow() && /^studio$/i.test(S.data && (S.data.realRole || S.data.user.role) || '')) return crumb(x) + '<div id="signHost"></div><div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div><span class="soon">COMING NEXT</span>';
     return crumb(x) + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + (gmHelp()) + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
@@ -466,7 +470,7 @@
   function endRefresh() { if (RF) { RF = null; hush(); } rfButtons(); }
   function turning() { return !!(RF || S.stale && S.wantNote); }      // a Refresh pressed during the first load counts too
   function rfButtons() { $app.querySelectorAll('.rfbtn').forEach(function (b) { b.setAttribute('aria-busy', String(turning())); }); }
-  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy() || window.FxMake && FxMake.running()); }
+  function running() { return !!(window.FxBudget && FxBudget.running && FxBudget.running() || window.FxGlobals && FxGlobals.running && FxGlobals.running() || window.FxUnlock && FxUnlock.busy && FxUnlock.busy() || window.FxMake && FxMake.running() || window.FxSign && FxSign.running()); }
   function refreshNow() {
     if (RF || S.view !== 'app' || !S.data) return;
     if (S.stale) { if (S.refreshFail) load(); S.wantNote = true; say('run', 'Refreshing…'); rfButtons(); return; }      // the first load is still on its way: that is the refresh
@@ -490,7 +494,7 @@
         return part2();
       }).catch(function (e) { clearTimeout(mine.end); fail('Something went wrong on this page.'); if (window.console) console.warn(e); });
       function part2() {
-        var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : scr === 'Contracts' && FxContracts.isOpen() ? FxContracts.renew() : Promise.resolve({ ok: true });
+        var scr = S.screen, part = scr === 'Globals' ? FxGlobals.renew() : scr === 'Budget' ? FxBudget.renew() : scr === 'Support' ? FxSupportUI.renew() : scr === 'Contracts' && FxContracts.isOpen() ? FxContracts.renew() : scr === 'Approvals' && window.FxSign && FxSign.approvalsOpen() ? FxSign.renew() : Promise.resolve({ ok: true });
         return Promise.all([FxApi.me(), FxApi.showRefresh(), part]).then(function (a) {
           clearTimeout(mine.end); if (off()) return;
           var r = a[0], x = a[1], p = a[2], bad = a.filter(function (q) { return !q || !q.ok; })[0];
@@ -571,7 +575,7 @@
   // From the Budget page, the review and Unlock: also when the person is back on Home before the answer comes (Change 684)
   function budgetTold(a) { budgetNow(a); if (S.view === 'app' && S.screen === 'home') redraw(); }
   function unlockedNow() { var b = S.data && S.data.budget; if (b && b.state === 'approved') budgetTold({ state: 'draft', version: 0, last: b.last || (b.version ? { version: b.version, on: b.on } : undefined) }); }
-  function closeScreens() { if (window.FxMake) FxMake.drop(); if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); if (window.FxContracts) FxContracts.close(); }
+  function closeScreens() { if (window.FxMake) FxMake.drop(); if (window.FxGlobals) FxGlobals.close(); if (window.FxBudget) FxBudget.close(); if (window.FxContracts) FxContracts.close(); if (window.FxSign) FxSign.drop(); }
   function fromHash() {
     var x = ''; try { x = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
     return ONE[x] && allowed(x) && (x !== 'Support' || isStudio()) ? x : 'home';
@@ -702,7 +706,7 @@
   }
 
   // ---------- a newer version loads by itself, as soon as nothing can be lost (Change 687) ----------
-  function unsaved() { return !!window.FxMake && FxMake.dirty() || [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
+  function unsaved() { return !!window.FxMake && FxMake.dirty() || !!window.FxSign && FxSign.dirty() || [window.FxGlobals, window.FxBudget].some(function (x) { return !!x && (x.dirty() || (x.busy && x.busy())); }); }
   var UPD = 'fx_upd', newV = 0, ready = 0, preparing = 0, noPrep = {}, nextPrep = 0, blockedAt = 0, lastBlock = 0, touchAt = 0, loading = false, SW = typeof navigator !== 'undefined' && navigator.serviceWorker || null;
   var APPV = Number(FxApi.version);
   document.addEventListener('pointerdown', function () { touchAt = Date.now(); }, true); document.addEventListener('keydown', function () { touchAt = Date.now(); }, true);
@@ -711,6 +715,7 @@
   // Why a reload would lose something now ('' = it is safe), in the words of the notice.
   function why() {
     if (window.FxMake && FxMake.dirty()) return 'Finish the contract you started first.';
+    if (window.FxSign && FxSign.dirty()) return 'Finish the countersign first.';
     if (unsaved()) return 'Save your changes first.';
     if (running() || FxApi.working && FxApi.working()) return 'Something is still being saved or sent.';
     if (S.view === 'code') return 'Finish signing in first.';
