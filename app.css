@@ -442,3 +442,16 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 .fxpadmsg{min-height:4.3em;line-height:1.4;font-size:14px;opacity:.85;flex:1 1 180px}.fxpadmsg.bad{color:#ffb4a8;font-weight:700;opacity:1}
 .fxsaved{display:block;width:100%;max-width:300px;background:#fff;border-radius:10px;margin:12px 0 8px}
 .sigpan .mehead strong{font-size:20px}
+/* Change 726: an opened contract is one card. Its line opens downward inside the same frame; the other lines step back. */
+.ctrows{display:flex;flex-direction:column;gap:10px}
+.ctrow{grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) 84px 134px 108px 18px}
+.ctr-a{justify-self:end;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px)}
+.ctrow.open .ctr-a{transform:rotate(225deg) translate(-2px,-2px)}
+.ctitem{border-radius:14px;outline:2px solid var(--cth);--cth:#c9d6e3;background:var(--card);overflow:hidden}
+.ctitem>.ctrow.open{outline:0;border-radius:0}
+.ctitem>.ctrow:focus-visible{outline:2px solid var(--text);outline-offset:-4px}
+.ctitem>.ctcard{border-radius:0;border-top:1px solid var(--line);padding-top:12px}
+.ctrows.someopen>.ctrow{opacity:.62}.ctrows.someopen>.ctrow:hover,.ctrows.someopen>.ctrow:focus-visible{opacity:1}
+@container (max-width:680px){.ctrow{grid-template-columns:minmax(0,1fr) auto auto 14px}.ctr-a{grid-area:1/4/2/5;align-self:center}}
+/* Change 726: the signer's own drawing on the countersign page: black on white, whatever the theme. */
+.mkpic{display:inline-block;background:#fff;border-radius:4px;vertical-align:bottom;max-width:100%;margin:2px 6px 2px 0}.mkpic.sig{width:180px;height:60px}.mkpic.ini{width:90px;height:45px}

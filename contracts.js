@@ -48,9 +48,9 @@ var FxContracts = (function () {
 
   // ---- the page ----
   function find() { var q = X.q.toLowerCase().trim().split(/\s+/).filter(Boolean), g = { all: [], you: [], them: [], done: [], closed: [] }; X.d.list.forEach(function (c) { var t = (c.n + ' ' + c.j + ' ' + c.id).toLowerCase(); if (q.every(function (w) { return t.indexOf(w) >= 0; })) { g.all.push(c); g[tabOf(c, X.d.role)].push(c); } }); return g; }
-  function card(c) {
+  function card(c, inside) {      // Change 726: inside = the lower half of an opened line: name, job, number and status are not said again
     var s = say(c, X.d.role);
-    return '<div class="ctcard ct-' + hue(c) + '"><div class="ctwho"><strong>' + esc(name(c)) + '</strong><span>' + esc([c.j, c.k, c.n ? c.id : ''].filter(Boolean).join(' · ')) + '</span></div><span class="cttag">' + esc(word(c)) + '</span>' +
+    return '<div class="ctcard ct-' + hue(c) + '"' + (inside ? ' id="ctOpenBody" role="region" aria-label="' + esc(name(c)) + '"' : '') + '>' + (inside ? '' : '<div class="ctwho"><strong>' + esc(name(c)) + '</strong><span>' + esc([c.j, c.k, c.n ? c.id : ''].filter(Boolean).join(' · ')) + '</span></div><span class="cttag">' + esc(word(c)) + '</span>') +
       '<div class="ctsay"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="ctday">' + esc(s[1]) + '</span>' : '') + (c.m && !c.l ? '<span class="ctmail">✉ ' + (c.m === 'fail' ? 'One e-mail could not be sent. The Admin has been told.' : 'The mail has not left yet.') + '</span>' : '') + (c.u ? '<span class="ctmail">It is not known whether this email left. Look in the Sent folder before you send it again.</span>' : '') + '</div>' + (window.FxMake ? FxMake.buttons(c, X.d) : '') + (window.FxSend ? FxSend.buttons(c, X.d) : '') + (window.FxSign ? FxSign.buttons(c, X.d) : '') + '</div>';
   }
   // ---- All: one line for each contract; pressing it opens its card underneath (Change 715) ----
@@ -67,11 +67,12 @@ var FxContracts = (function () {
   function sortHtml() { return '<div class="gpills ctsort" role="group" aria-label="Sort by"><span>Sort by</span>' + SORTS.map(function (s) { var on = X.sort === s[0], down = s[0] === 'date' ? !X.up : X.up; return '<button type="button" class="gpill' + (on ? ' on' : '') + '" data-sort="' + s[0] + '" aria-pressed="' + on + '">' + s[1] + (on ? '<i aria-hidden="true">' + (down ? ' ↓' : ' ↑') + '</i>' : '') + '</button>'; }).join('') + '</div>'; }
   function row(c) {
     var k = key(c), open = X.open === k;
-    return '<button type="button" class="ctrow ct-' + hue(c) + (open ? ' open' : '') + '" data-row="' + esc(k) + '" aria-expanded="' + open + '"><strong class="ctr-n">' + esc(name(c)) + '</strong><span class="ctr-j">' + esc(c.j) + '</span><span class="ctr-i">' + esc(c.id) + '</span><span class="ctr-s"><span class="cttag">' + esc(word(c)) + '</span></span><span class="ctr-d">' + esc(short(c.d)) + '</span></button>' + (open ? card(c) : '');
+    var head = '<button type="button" class="ctrow ct-' + hue(c) + (open ? ' open' : '') + '" data-row="' + esc(k) + '" aria-expanded="' + open + '"' + (open ? ' aria-controls="ctOpenBody"' : '') + '><strong class="ctr-n">' + esc(name(c)) + '</strong><span class="ctr-j">' + esc(c.j) + '</span><span class="ctr-i">' + esc(c.id) + '</span><span class="ctr-s"><span class="cttag">' + esc(word(c)) + '</span></span><span class="ctr-d">' + esc(short(c.d)) + '</span><span class="ctr-a" aria-hidden="true"></span></button>';
+    return open ? '<div class="ctitem ct-' + hue(c) + '">' + head + card(c, true) + '</div>' : head;
   }
   function listHtml(g) {
     var L = g[X.tab], other = TABS.filter(function (t) { return t[0] !== X.tab && t[0] !== 'all' && g[t[0]].length; });
-    if (L.length) return X.tab === 'all' ? sortHtml() + sorted(L).map(row).join('') : L.map(card).join('');
+    if (L.length) return X.tab === 'all' ? sortHtml() + '<div class="ctrows' + (L.some(function (c) { return key(c) === X.open; }) ? ' someopen' : '') + '">' + sorted(L).map(row).join('') + '</div>' : L.map(function (c) { return card(c); }).join('');
     return '<div class="ctnone">' + (X.q.trim() ? 'Nobody found here.' + (X.tab !== 'all' && other.length ? ' Look under ' + other.map(function (t) { return t[1]; }).join(' or ') + '.' : '') : { all: 'No contracts yet.', you: 'Nothing waits for you.', them: 'Nothing is waiting on somebody else.', done: 'Nothing is filed yet.', closed: 'Nothing here.' }[X.tab]) + '</div>';
   }
   function tabsHtml(g) { return TABS.map(function (t) { return '<button type="button" class="tab ctt-' + t[0] + (X.tab === t[0] ? ' on' : '') + '" data-ct="' + t[0] + '" aria-pressed="' + (X.tab === t[0]) + '">' + t[1] + ' (' + g[t[0]].length + ')</button>'; }).join(''); }

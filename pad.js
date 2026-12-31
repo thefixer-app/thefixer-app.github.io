@@ -43,7 +43,21 @@ var FxPad = (function () {
       msg.className = 'fxpadmsg' + (bad ? ' bad' : '');
       msg.textContent = bad ? 'That is too small. Please press Clear and draw your ' + word + '.' : strokes.length ? '' : 'Draw your ' + word + ' in the box with your finger, a stylus or the mouse.';
     }
-    me.png = function () { if (!me.good()) return ''; var o = OUT[key], c = document.createElement('canvas'); c.width = o[0]; c.height = o[1]; paint(c.getContext('2d'), o[0], o[1], 5); return c.toDataURL('image/png'); };
+    // Change 726: the picture holds the ink and nothing above or below it, so it stands on the signature line.
+    function inked(o, line) {
+      var W = o[0], H = o[1], c = document.createElement('canvas'), x0 = W, x1 = 0, y0 = H, y1 = 0; c.width = W; c.height = H;
+      strokes.forEach(function (s) { s.forEach(function (p) { x0 = Math.min(x0, p[0] * W); x1 = Math.max(x1, p[0] * W); y0 = Math.min(y0, p[1] * H); y1 = Math.max(y1, p[1] * H); }); });
+      var m = line, k = Math.min((W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0), 4), ctx = c.getContext('2d');
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000'; ctx.fillStyle = '#000000'; ctx.lineWidth = line;
+      strokes.forEach(function (s) {
+        var X = function (p) { return m + (p[0] * W - x0) * k; }, Y = function (p) { return H - m - (y1 - p[1] * H) * k; };
+        ctx.beginPath(); ctx.moveTo(X(s[0]), Y(s[0]));
+        for (var i = 1; i < s.length; i++) ctx.lineTo(X(s[i]), Y(s[i]));
+        if (s.length === 1) { ctx.arc(X(s[0]), Y(s[0]), line / 2, 0, 7); ctx.fill(); } else ctx.stroke();
+      });
+      return c.toDataURL('image/png');
+    }
+    me.png = function () { return me.good() ? inked(OUT[key], key === 'ini' ? 5 : 8) : ''; };
     me.box = box; say();
     return me;
   }
