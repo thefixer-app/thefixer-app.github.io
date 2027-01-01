@@ -116,7 +116,7 @@ var FxSign = (function () {
     return '<div class="bdwho"><strong>You sign for the production</strong>' + (n ? '<span>' + esc(n) + ' signed' + esc(when) + '.</span>' : '') + '</div>';
   }
   function seg(k, on) { if (!TYPE) return ''; return '<div class="bdseg" role="group" aria-label="' + (k === 'i' ? 'How you initial' : 'How you sign') + '">' + [['draw', 'Draw'], ['type', 'Type']].map(function (x) { return '<button type="button" data-seg="' + k + ':' + x[0] + '" aria-pressed="' + (on === x[0]) + '"' + (P.busy ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>'; }
-  var TYPE = false;      // Change 731: "Type" is offered when the server side of it is live (it writes the typed name and records it)
+  var TYPE = true;       // Change 734: the server side is live (Change 731), it writes the typed name and records it
   // the wording that was here before Change 730; only "typed or drawn" in place of "drawn"
   function agree(d) { return '<label class="sgagree bdagree"><input type="checkbox" id="sgAgree"' + (P.agree ? ' checked' : '') + (P.busy ? ' disabled' : '') + '><span>I have read this contract' + (d.tamper && d.tamper.s === 'changed' ? ' and the changes' : '') + ', and I approve it. My typed or drawn signature is my electronic signature.</span></label>'; }
   function nameBox(label) { return '<label class="sgname" for="sgName">' + label + '</label><input type="text" id="sgName" maxlength="120" autocomplete="name" value="' + esc(P.typed) + '"' + (P.busy ? ' readonly' : '') + '>'; }
