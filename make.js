@@ -249,6 +249,15 @@ var FxMake = (function () {
         var a = r.answers; V = null; M = fresh(a.type); M.party = a.party; M.llc = a.llcId || ''; M.line = a.line || ''; M.f = a.f || {}; M.riders = a.riders || []; M.from = r.from ? { key: r.from, id: r.id } : null; M.failed = r.from === key ? '' : key; M.step = 4; load(); pick(a.id, r.name, true); top(); }); };
     if (dirty()) question(go); else go();
   }
+  // Change 727: "Make a new one" from a void contract. copy: the answers of the one made here, as a NEW contract with a new number. fresh: made in the sheet, only the name is known.
+  function copy(key) {
+    var go = function () {
+      M = null; V = { key: key, name: '', id: '' }; showing = true; var v = V; draw(); top(); FxApi.contractAnswers(key).then(function (r) {
+        if (V !== v) return; if (!r || !r.ok) { v.err = r && r.error || 'The answers could not be opened.'; return draw(); }
+        var a = r.answers; V = null; M = fresh(a.type); M.party = a.party; M.llc = a.llcId || ''; M.line = a.line || ''; M.f = a.f || {}; M.riders = a.riders || []; M.step = 4; load(); pick(a.id, r.name, true); top(); }); };
+    if (dirty()) question(go); else go();
+  }
+  function fromName(type, name) { var go = function () { begin(); if (type) { M = fresh(type); M.q = String(name || ''); load(); draw(); } }; if (dirty()) question(go); else { M = null; go(); } }
   function begin() { V = null; M = fresh(''); showing = true; draw(); top(); ahead(); warmForm('Cast'); warmForm('Crew'); }      // while somebody chooses cast or crew
   function dirty() { return !!M && !!(M.id || M.add || Object.keys(M.f).length || M.riders.length); }
   // a contract that was started is thrown away only after a question
@@ -292,7 +301,7 @@ var FxMake = (function () {
   function away() { V = null; showing = false; }      // the page before sending takes over (Change 712)
   var showing = false, clock = 0; function begin0() { showing = true; V = null; draw(); top(); }
   return {
-    ahead: function () { if (mayMake()) ahead(); }, away: away, reading: function () { return !!(V && V.doc && !M); },
+    ahead: function () { if (mayMake()) ahead(); }, copy: copy, fresh: fromName, away: away, reading: function () { return !!(V && V.doc && !M); },
     host: function (p) { page = p; if (!p) { V = null; showing = !!(M && M.stale); } }, on: function () { return !!V || !!M && showing; }, paint: function (h) { paint(h); }, strip: strip, buttons: buttons, tie: tie, soon: SOON, why: function (c) { var t = why(c); return t && t + fix(c); },
     blocks: blocks, dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
   };

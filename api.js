@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter|VoidView|TellView)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -243,6 +243,13 @@ var FxApi = (function () {
     mailStop: function () { return call('mailStop'); },
     contractLetter: function (id, again) { return call('contractLetter', { id: id, again: !!again }); },      // what would leave; nothing is sent (Change 712)
     contractSend: function (id, again) { return call('contractSend', { id: id, again: !!again }); },
+    // voiding and reminding (Change 727)
+    contractVoidView: function (id) { return call('contractVoidView', { id: id }); },
+    contractVoid: function (id, reason) { return call('contractVoid', { id: id, reason: reason }); },
+    contractTellView: function (id) { return call('contractTellView', { id: id }); },
+    contractTell: function (id, send) { return call('contractTell', { id: id, send: !!send }); },
+    contractRemind: function (id) { return call('contractRemind', { id: id }); },
+    contractStops: function (id, off) { return call('contractStops', { id: id, off: !!off }); },
     // countersigning (Change 722): the line producer's, or with studio = true the Studio's own (composer contracts)
     countersignView: function (id, studio) { return call(studio ? 'studioSignView' : 'countersignView', { id: id }); },
     countersignDo: function (id, studio, name, seen, sign) { return call(studio ? 'studioSign' : 'countersignDo', Object.assign({ id: id, name: name, agree: true, seen: seen }, sign)); },      // sign = { picture, save } or { use: 'saved' } (Change 725)
