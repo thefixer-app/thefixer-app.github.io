@@ -23,7 +23,7 @@ var FxSign = (function () {
   function open(c, studio) { P = { id: c.id, studio: studio, name: c.n || c.id, job: c.j, typed: '', agree: false, d: null, err: '', say: '' }; if (window.FxMake) FxMake.away(); draw(); window.scrollTo(0, 0); look(); }
   function look() {
     var me = P; me.err = ''; me.d = null; me.done = false;
-    FxApi.countersignView(me.id, me.studio).then(function (r) { if (P !== me) return; if (r && r.ok) me.d = r; else { me.err = r && r.error || 'The contract could not be opened.'; me.done = !!(r && (r.done || r.notAllowed)); } draw(); });
+    FxApi.countersignView(me.id, me.studio).then(function (r) { if (P !== me) return; if (r && r.ok) { me.d = r; if (me.name === me.id && r.name) { me.name = r.name; me.job = r.job; } } else { me.err = r && r.error || 'The contract could not be opened.'; me.done = !!(r && (r.done || r.notAllowed)); } draw(); });
   }
   // Change 725: the signature is drawn, or the person's own saved one. The pad is made once per contract and put back after every repaint.
   function useSaved() { return !!(P && P.d && P.d.saved && !P.fresh); }
@@ -95,7 +95,8 @@ var FxSign = (function () {
     if (AP) { AP.host = el; if (P) paint(el); else paintList(); return; }
     AP = { host: el, d: null, err: '' }; if (P && !P.studio) P = null;
     var c = FxApi.pre.get('contracts'); if (c && c.v && c.v.ok) AP.d = c.v;
-    paintList(); load();
+    if (P) paint(el); else paintList();      // Change 729: opened straight from the mail
+    load();
   }
   function load(fresh) {
     var mine = AP; if (!mine) return Promise.resolve();
@@ -113,7 +114,7 @@ var FxSign = (function () {
   }
 
   return {
-    buttons: buttons, tie: tie, paint: paint, approvals: approvals,
+    buttons: buttons, tie: tie, paint: paint, approvals: approvals, open: open,
     on: function () { return !!P && !P.studio; },      // the Contracts page shows this contract instead of the list
     host: function (p) { page = p; if (!p && P && !P.studio) P = null; },
     leaveApprovals: function () { AP = null; if (P && P.studio) P = null; },

@@ -110,7 +110,7 @@ var FxContracts = (function () {
   }
   function took(r) { if (r && r.ok && r.on && r.make && window.FxMake) FxMake.ahead(); X.err = ''; if (r && r.ok) X.d = r.on && Array.isArray(r.list) ? r : { on: false }; else X.err = r && r.error || 'The contracts could not be loaded.'; }
   function show() {                                       // new data under the hands of somebody who is typing: only the list changes
-    if (window.FxSign && FxSign.on() && X.d && X.d.on && !X.err) return;
+    if (window.FxSign && FxSign.on() && X.d && X.d.on && !X.err && X.host.querySelector('#sgBack')) return;      // not when it was opened from the mail and is not drawn yet (Change 729)
     if (window.FxSend && FxSend.on() && X.d && X.d.on && !X.err) return;
     if (window.FxVoid && FxVoid.on() && X.d && X.d.on && !X.err) return;
     if (window.FxChange && FxChange.on() && X.d && X.d.on && !X.err) return;

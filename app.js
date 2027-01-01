@@ -208,8 +208,17 @@
 
   // A movie link: #movie=CODE. It waits through the sign-in (also when the phone reloads the page meanwhile) and is used once.
   var LINK = 'fx_link', linkMem = '';
-  function atLink() { return location.hash.indexOf('#movie=') === 0; }
-  function takeLink() { if (!atLink()) return; linkMem = location.hash.slice(7, 67) || '-'; try { sessionStorage.setItem(LINK, linkMem); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
+  var SIGN = 'fx_sign', signMem = '';      // Change 729: the contract a countersign mail points at; it waits through the sign-in like a movie link
+  function atLink() { return location.hash.indexOf('#movie=') === 0 || location.hash.indexOf('#sign=') === 0; }
+  function takeSign() { var m = /^#sign=([-\w]{20,60})\.([A-Za-z]{1,5}-?\d{1,6})$/.exec(location.hash); if (!m) return ''; signMem = m[2]; try { sessionStorage.setItem(SIGN, signMem); } catch (e) {} return 'sign~' + m[1]; }
+  function signFor() { var id = signMem; if (!id) try { id = sessionStorage.getItem(SIGN) || ''; } catch (e) {} return id; }
+  function openSign() {      // once the movie is there: straight to the signing screen of that contract
+    var id = signFor(); if (!id || !window.FxSign || !S.data || S.support) return;
+    signMem = ''; try { sessionStorage.removeItem(SIGN); } catch (e) {}
+    var studio = /^studio$/i.test(S.data.user.role || '');
+    if (studio) { go('Approvals'); FxSign.open({ id: id }, true); } else { FxSign.open({ id: id }, false); go('Contracts'); }
+  }
+  function takeLink() { if (!atLink()) return; linkMem = takeSign() || location.hash.slice(7, 67) || '-'; try { sessionStorage.setItem(LINK, linkMem); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
   function link() { if (linkMem) return linkMem; try { return sessionStorage.getItem(LINK) || ''; } catch (e) { return ''; } }
   function dropLink() { linkMem = ''; try { sessionStorage.removeItem(LINK); } catch (e) {} }
   function openLink() {                                  // a link was opened in a tab where The Fixer is already running
@@ -432,7 +441,7 @@
   // Change 720: "Stop contract mail", only when the open movie is on the sender list (Contracts says so) and never in Support.
   var gmSay = null;
   // Change 725: "My signature", for the line producer and the Studio, on a movie with contracts, never in Support.
-  function sigOn() { var c = FxApi.pre.get('contracts'); return !S.support && /^(lp|studio)$/i.test(me().role || '') && !!(c && c.v && c.v.on); }
+  function sigOn() { var c = FxApi.pre.get('contracts'); return !S.support && /^(lp|studio)$/i.test(me().role || '') && !!(S.data && S.data.sg || c && c.v && c.v.on); }      // Change 729: `me` says it, so nobody waits for the contracts list
   function gmOn() { var c = FxApi.pre.get('contracts'), m = c && c.v && c.v.mail; return !S.support && m && m.gm && m.mine ? m : null; }
   function gmProf() {
     var m = gmOn(); if (!m && !gmSay) return '';
@@ -515,7 +524,7 @@
     };
     go1();
   }
-  function dataOf(r, role) { return { user: r.user, show: r.show, progress: (r.progress || []).slice(), steps: r.steps, soon: r.soon || [], tick: Object.assign({}, r.tick), realRole: role, budget: r.budget }; }
+  function dataOf(r, role) { return { user: r.user, show: r.show, progress: (r.progress || []).slice(), steps: r.steps, soon: r.soon || [], tick: Object.assign({}, r.tick), realRole: role, budget: r.budget, sg: r.sg }; }
   // Ticks (Change 686). The back end decides; { step: { done, at } } comes with every answer that read or saved that page. The one that was read last counts. true = a tick changed.
   function ticked(d, t) {
     var ch = false; d.tick = d.tick || {};
@@ -698,7 +707,7 @@
       if (S.view === 'install') return;         // the show is ready for when the person leaves the Install page
       if (place && place.s && !S.support) { if (isStudio()) { enterSupport(place.s.show, place.s.as, place.screen); return; } dropPlace(); }      // a new version was loaded in Support view: back to the same person
       S.view = 'app'; if (!was) S.screen = fromHash(); else if (S.screen === 'home') S.screen = fromHash();
-      render(); warm(); drawProfile(); if (S.wantNote) { S.wantNote = false; updated(); }
+      render(); warm(); drawProfile(); openSign(); if (S.wantNote) { S.wantNote = false; updated(); }
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
       if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
         if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;

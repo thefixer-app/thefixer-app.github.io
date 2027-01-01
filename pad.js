@@ -4,17 +4,39 @@ var FxPad = (function () {
   var OUT = { sig: [600, 200], ini: [200, 100] };
   var make = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
+  // Change 729. A smooth line through every point (Catmull-Rom); used on the screen and in the picture that goes into the contract.
+  function trace(ctx, p) {
+    ctx.moveTo(p[0][0], p[0][1]);
+    for (var i = 0; i < p.length - 1; i++) {
+      var a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c;
+      ctx.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+    }
+  }
+  // Change 729. A finger that swipes to scroll the page and starts on the box drew a little arc that ran out of the top of the box (the stray mark).
+  // Such a swipe: by finger, narrow, going one way up or down, nearly straight, and out of the box. It is taken away and the page scrolls. p = [[x, y]] on the screen.
+  function swipe(p, box) {
+    var a = p[0], z = p[p.length - 1], len = 0, steps = 0, x0 = a[0], x1 = a[0], i;
+    for (i = 1; i < p.length; i++) { len += Math.sqrt(Math.pow(p[i][0] - p[i - 1][0], 2) + Math.pow(p[i][1] - p[i - 1][1], 2)); steps += Math.abs(p[i][1] - p[i - 1][1]); x0 = Math.min(x0, p[i][0]); x1 = Math.max(x1, p[i][0]); }
+    var dy = z[1] - a[1], chord = Math.sqrt(Math.pow(z[0] - a[0], 2) + dy * dy);
+    if (!(z[1] < box.top || z[1] > box.bottom) || x1 - x0 > box.width * 0.3 || Math.abs(dy) < box.height * 0.3 || Math.abs(dy) < steps * 0.85 || len > chord * 1.6) return 0;
+    return -dy;
+  }
+
+  function scroll(from, by) {      // the panel the pad is in, else the page
+    for (var e = from.parentNode; e && e !== document.body && e.nodeType === 1; e = e.parentNode) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += by; return; }
+    window.scrollBy(0, by);
+  }
+
   // The strokes are kept as parts of the box, so a turned phone or a new width draws the same signature again.
   function pad(key, title, changed) {
     var me = { locked: false }, box = make('div', 'fxpad' + (key === 'ini' ? ' ini' : '')), cv = make('canvas'), row = make('div', 'fxpadrow'), clear = make('button', 'obtn', 'Clear'), msg = make('div', 'fxpadmsg');
-    var word = key === 'ini' ? 'initials' : 'signature', strokes = [], cur = null, sized = '';
+    var word = key === 'ini' ? 'initials' : 'signature', strokes = [], cur = null, sized = '', path = [], finger = false;
     box.appendChild(make('span', 'fxpadt', title)); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', title + '. Draw with a finger, stylus or mouse.'); box.appendChild(cv);
     clear.type = 'button'; msg.setAttribute('role', 'status'); row.appendChild(clear); row.appendChild(msg); box.appendChild(row);
     function paint(ctx, w, h, line) {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000'; ctx.fillStyle = '#000000'; ctx.lineWidth = line;
       strokes.forEach(function (s) {
-        ctx.beginPath(); ctx.moveTo(s[0][0] * w, s[0][1] * h);
-        for (var i = 1; i < s.length; i++) ctx.lineTo(s[i][0] * w, s[i][1] * h);
+        ctx.beginPath(); trace(ctx, s.map(function (q) { return [q[0] * w, q[1] * h]; }));
         if (s.length === 1) { ctx.arc(s[0][0] * w, s[0][1] * h, line / 2, 0, 7); ctx.fill(); } else ctx.stroke();
       });
     }
@@ -25,9 +47,10 @@ var FxPad = (function () {
       var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); paint(ctx, cv.width, cv.height, Math.max(2, cv.width / 220));
     }
     function at(e) { var r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left - cv.clientLeft) / cv.clientWidth)), Math.min(1, Math.max(0, (e.clientY - r.top - cv.clientTop) / cv.clientHeight))]; }
-    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); if (me.locked) return; cur = [at(e)]; strokes.push(cur); try { cv.setPointerCapture(e.pointerId); } catch (x) {} redraw(); });
-    cv.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); cur.push(at(e)); redraw(); });
-    var stop = function () { if (!cur) return; cur = null; say(); changed(); };
+    var every = function (e) { var l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; return l && l.length ? l : [e]; };
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); if (me.locked) return; cur = [at(e)]; strokes.push(cur); path = [[e.clientX, e.clientY]]; finger = e.pointerType === 'touch'; try { cv.setPointerCapture(e.pointerId); } catch (x) {} redraw(); });
+    cv.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); every(e).forEach(function (q) { cur.push(at(q)); path.push([q.clientX, q.clientY]); }); redraw(); });
+    var stop = function () { if (!cur) return; var by = finger && path.length > 1 ? swipe(path, cv.getBoundingClientRect()) : 0; if (by) { strokes.pop(); redraw(); scroll(cv, by); } cur = null; say(); changed(); };
     cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
     ['touchstart', 'touchmove'].forEach(function (n) { cv.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
     clear.onclick = function () { if (me.locked) return; strokes = []; cur = null; redraw(); say(); changed(); };
@@ -51,8 +74,7 @@ var FxPad = (function () {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000'; ctx.fillStyle = '#000000'; ctx.lineWidth = line;
       strokes.forEach(function (s) {
         var X = function (p) { return m + (p[0] * W - x0) * k; }, Y = function (p) { return H - m - (y1 - p[1] * H) * k; };
-        ctx.beginPath(); ctx.moveTo(X(s[0]), Y(s[0]));
-        for (var i = 1; i < s.length; i++) ctx.lineTo(X(s[i]), Y(s[i]));
+        ctx.beginPath(); trace(ctx, s.map(function (q) { return [X(q), Y(q)]; }));
         if (s.length === 1) { ctx.arc(X(s[0]), Y(s[0]), line / 2, 0, 7); ctx.fill(); } else ctx.stroke();
       });
       return c.toDataURL('image/png');
