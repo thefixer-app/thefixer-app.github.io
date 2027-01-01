@@ -720,6 +720,7 @@
     if (window.FxMake && FxMake.dirty()) return 'Finish the contract you started first.';
     if (window.FxSign && FxSign.dirty()) return 'Finish the countersign first.';
     if (window.FxVoid && FxVoid.dirty()) return 'Finish or leave the void page first.';
+    if (window.FxChange && FxChange.dirty()) return 'Finish or leave the representative page first.';
     if (unsaved()) return 'Save your changes first.';
     if (running() || FxApi.working && FxApi.working()) return 'Something is still being saved or sent.';
     if (S.view === 'code') return 'Finish signing in first.';

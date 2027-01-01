@@ -464,3 +464,10 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 #vdWhy{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:inherit;font:inherit;font-size:16px;padding:12px;resize:vertical}
 .ctcard .mkbtns{flex-wrap:wrap}
 .ctcard .ctmain{min-height:44px;padding-top:10px;padding-bottom:10px}
+/* Change 728 */
+.ctask{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.chrow{display:flex;gap:10px;align-items:flex-start;margin:8px 0;overflow-wrap:anywhere}
+.chrow input{width:20px;height:20px;flex:0 0 auto}
+#chEmail,#chRole{width:100%;max-width:420px;box-sizing:border-box;min-height:44px;font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line, #555);background:transparent;color:inherit}
+#chRole option{color:#000}
+.ctmorebox .ctnote{margin:0;flex-basis:100%}

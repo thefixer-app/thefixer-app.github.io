@@ -16,12 +16,12 @@ var FxVoid = (function () {
     var t = said[c.id], h = '';
     if (c.st && c.s === 'sent') h += '<span class="ctmail">Reminders are stopped for this contract.</span>';
     if (t) h += '<span class="ctmail" role="status">' + esc(t) + '</span>';
-    return h ? '<div class="ctsay">' + h + '</div>' : '';
+    return (window.FxChange ? FxChange.note(c) : '') + (h ? '<div class="ctsay">' + h + '</div>' : '');      // Change 728
   }
   function buttons(c, d) {
     if (!d || !d.make || !c.id) return note(c);
     var main = '', rest = [], b = function (cls, what, label, off) { return '<button type="button" class="' + cls + '" data-vd="' + what + '" data-id="' + esc(c.id) + '"' + (off ? ' disabled' : '') + '>' + label + '</button>'; };
-    var may = studio(d) || lp(d);
+    var may = studio(d) || lp(d), x = window.FxChange ? FxChange.parts(c, d) : { main: '', side: '', more: [] };      // Change 728
     if (c.s === 'void') {
       if (c.tell && lp(d)) main = b('bigbtn ctmain', 'tellpage', 'Tell them, or not');
       if (c.mk && may && mayMake()) main += b(main ? 'obtn' : 'obtn ctmain', 'new', 'Make a new one');
@@ -31,6 +31,7 @@ var FxVoid = (function () {
       if (studio(d) || !c.so) rest.push(b('obtn ctdanger', 'voidpage', 'Void this contract'));
       if (c.s === 'sent' && !c.st && studio(d)) rest.push(b('obtn', 'stop', busy[c.id] === 'stop' ? 'Stopping…' : 'Stop reminders', !!busy[c.id]));
     }
+    main = x.main + x.side + (x.main ? main.replace('ctmain', '') : main); rest = x.more.concat(rest);
     var open = more === c.id;
     var h = main + (rest.length ? '<button type="button" class="linkbtn ctmore" data-vd="more" data-id="' + esc(c.id) + '" aria-expanded="' + open + '">More ' + (open ? '▴' : '▾') + '</button>' : '');
     return note(c) + (h ? '<div class="mkbtns">' + h + '</div>' : '') + (open && rest.length ? '<div class="mkbtns ctmorebox">' + rest.join('') + '</div>' : '');

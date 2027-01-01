@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter|VoidView|TellView)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter|VoidView|TellView|RepView)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -233,7 +233,8 @@ var FxApi = (function () {
     contractPerson: function (type, id) { return call('contractPerson', { type: type, id: id }); },
     contractCompany: function (type, id) { return call('contractCompany', { type: type, id: id }); },
     contractNew: function (type, person) { return call('contractNew', { type: type, person: person }); },
-    contractMake: function (key, type, answers, name, from) { return call('contractMake', { key: key, type: type, answers: answers, name: name, from: from }); },
+    contractMake: function (key, type, answers, name, from, change) { return call('contractMake', { key: key, type: type, answers: answers, name: name, from: from, change: change || '' }); },
+    contractRepView: function (id) { return call('contractRepView', { id: id }); }, contractRepSend: function (id, picks) { return call('contractRepSend', { id: id, picks: picks }); }, contractRepReady: function (id) { return call('contractRepReady', { id: id }); },      // Change 728
     contractRun: function (key) { return call('contractRun', { key: key }); },
     contractState: function (key) { return call('contractState', { key: key }); },
     contractAnswers: function (key) { return call('contractAnswers', { key: key }); },
