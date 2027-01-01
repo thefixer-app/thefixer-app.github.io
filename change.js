@@ -6,6 +6,7 @@ var FxChange = (function () {
   var P = null, page = null, said = {}, busy = {};      // P = the open "Send to Rep" page: { id, name, v, ticks, email, role, busy, err, done }
   function lp(d) { return !(window.FxApp && FxApp.state.support) && /^lp$/i.test(d.role || ''); }
   function draw() { if (page) page.paint(); }
+  function state(id) { return { busy: busy[id] || '', text: said[id] || '' }; }      // what a box says after a press (Change 730)
   function byId(id) { var c = FxApi.pre.get('contracts'); return c && c.v && c.v.list ? c.v.list.filter(function (x) { return x.id === id; })[0] || null : null; }
   function btn(c, cls, what, label, off) { return '<button type="button" class="' + cls + '" data-ch="' + what + '" data-id="' + esc(c.id) + '"' + (off ? ' disabled' : '') + '>' + label + '</button>'; }
 
@@ -22,10 +23,10 @@ var FxChange = (function () {
     var o = { main: '', side: '', more: [] }; if (!d || !d.make || !c.id || !lp(d)) return o;
     var word = c.ch === 'back' ? 'Fix and send back' : 'Change and resend';
     if (c.ch && c.a) { var b = btn(c, c.s === 'ask' || c.s === 'nomail' ? 'bigbtn ctmain' : 'obtn', c.ch, word); if (c.s === 'ask') o.main = b; else o.side = b; }
-    else if (c.ch) o.more.push('<p class="ctnote">Made in the show\'s sheet. To change it, change it there, or void it and make a new one.</p>');
-    if (c.rr) o.main = btn(c, 'bigbtn ctmain', 'ready', busy[c.id] ? 'Sending…' : 'Ready to sign', !!busy[c.id]) + o.main;
+    else if (c.ch) o.more.push('<p class="ctnote">Made in the show\'s sheet. To change it, change it there, or cancel it and make a new one.</p>');
+    if (c.rr) o.main = btn(c, 'bigbtn ctmain', 'ready', busy[c.id] ? 'Sending…' : 'Send it to sign', !!busy[c.id]) + o.main;
     if (c.rs) o.more.push(btn(c, 'obtn', 'rep', 'Send to a representative'));
-    if (c.s === 'filed') o.more.push('<p class="ctnote">A filed contract cannot be changed. Void it, then make a new one.</p>');
+    if (c.s === 'filed') o.more.push('<p class="ctnote">A finished contract cannot be changed. Cancel it, then make a new one.</p>');
     return o;
   }
   function tie(h) { h.querySelectorAll('[data-ch]').forEach(function (e) { e.onclick = function () { act(e.getAttribute('data-ch'), e.getAttribute('data-id')); }; }); }
@@ -63,14 +64,14 @@ var FxChange = (function () {
       me.busy = false;
       if (!r || !r.ok) { var lost = !r || r._net || !r.error; me.err = lost ? 'It is not known whether this was sent. Go back to the list and look, before you try again.' : r.error; me.done = lost || !!(r && r.done); if (P === me) draw(); return; }
       var c = byId(me.id); if (c) { c.s = 'rep'; c.w = 'rep'; c.rr = 1; }
-      said[me.id] = 'On its way to ' + (r.sent === 1 ? 'one representative' : r.sent + ' representatives') + '. Reminders are paused until you press "Ready to sign".';
+      said[me.id] = 'On its way to ' + (r.sent === 1 ? 'one representative' : r.sent + ' representatives') + '. Reminders are paused until you send it to be signed.';
       if (P === me) back('them', me.id); else if (page) page.renew();
     });
   }
   function back(tab, id) { P = null; if (tab && page) page.tab(tab, id); draw(); window.scrollTo(0, 0); if (page) page.renew(); }
   function html() {
     var top = '<div class="mktop"><strong>' + esc([P.name, P.id].join(' · ')) + '</strong><button type="button" class="obtn" id="chBack"' + (P.busy ? ' disabled' : '') + '>Back to the list</button></div>';
-    var err = P.err ? '<div class="gerr" id="chErr" role="alert">' + esc(P.err) + '</div>' : '', wrap = function (x) { return '<div class="ctpage mk">' + top + '<div class="box">' + x + '</div></div>'; };
+    var err = P.err ? '<div class="gerr" id="chErr" role="alert">' + esc(P.err) + '</div>' : '', wrap = function (x) { return '<div class="bd mk">' + top + '<div class="box">' + x + '</div></div>'; };
     var v = P.v; if (!v) return wrap(P.err ? err + (P.done || P.off ? '' : '<div class="mkbtns"><button type="button" class="bigbtn" id="chLook">Try again</button></div>') : '<div class="loadbox" role="status"><div class="spin"></div><div>One moment…</div></div>');
     var have = v.already.length ? '<p class="ctnote">Already has it: ' + v.already.map(function (x) { return esc(x.email) + (x.done ? ' (no further changes)' : ''); }).join(', ') + '</p>' : '';
     var on = v.roles.filter(function (x) { return x.email; }).map(function (x) { return '<label class="chrow"><input type="checkbox" data-role="' + esc(x.role) + '"' + (P.ticks[x.role] ? ' checked' : '') + '><span><strong>' + esc(x.role) + '</strong> ' + esc(x.email) + '</span></label>'; }).join('');
@@ -90,7 +91,7 @@ var FxChange = (function () {
     var s = h.querySelector('#chRole'); if (s) s.onchange = function () { P.role = this.value; };
     var f = id && h.querySelector('#' + id); if (f) f.focus({ preventScroll: true });
   }
-  return {
+  return { said: state,
     note: note, parts: parts, tie: tie, on: function () { return !!P; }, paint: paint,
     host: function (p) { page = p; if (!p) { P = null; said = {}; busy = {}; } },
     dirty: function () { return !!P && (!!P.busy || !P.done && (!!P.email.trim() || Object.keys(P.ticks).some(function (k) { return P.ticks[k]; }))); }

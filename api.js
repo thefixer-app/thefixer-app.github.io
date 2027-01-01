@@ -138,7 +138,7 @@ var FxApi = (function () {
     return Promise.resolve(newSeen);
   }
   // Calls that change something and are still running. A new version waits for them.
-  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter|VoidView|TellView|RepView)|countersignView|studioSignView|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
+  var READS = /^(me|globalsGet|budgetGet|budgetHistory|budgetReview|contractsGet|contract(?:Form|People|Person|Company|State|Answers|View|Run|Letter|VoidView|TellView|RepView)|countersignView|studioSignView|contractRead|sigGet|llcSearch|locationCheck|locationPreview|problemPic|problems|showRefresh|supportShows)$/, works = 0;
   var FREE = /^(reportProblem|signOut|requestCode|verifyCode)$/;      // their answers belong to no movie
   var goneFn = null, tickFn = null;      // tickFn: an answer that read or saved a page says whether its step is done (Change 686)
   function who() { return { movie: movie, support: support }; }      // for which movie, and as whom
@@ -253,6 +253,7 @@ var FxApi = (function () {
     contractStops: function (id, off) { return call('contractStops', { id: id, off: !!off }); },
     // countersigning (Change 722): the line producer's, or with studio = true the Studio's own (composer contracts)
     countersignView: function (id, studio) { return call(studio ? 'studioSignView' : 'countersignView', { id: id }); },
+    contractRead: function (id) { return call('contractRead', { id: id }); },
     countersignDo: function (id, studio, name, seen, sign) { return call(studio ? 'studioSign' : 'countersignDo', Object.assign({ id: id, name: name, agree: true, seen: seen }, sign)); },      // sign = { picture, save } or { use: 'saved' } (Change 725)
     sigGet: function () { return call('sigGet'); },
     sigSave: function (sig, ini) { return call('sigSave', { sig: sig, ini: ini }); },

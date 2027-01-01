@@ -62,7 +62,8 @@ var FxSend = (function () {
   // ---- the page before sending ----
   function draw() { if (page) page.paint(); }
   function open(c) { P = { id: c.id, again: !!c.ag, name: c.n || c.id, job: c.j }; if (window.FxMake) FxMake.away(); draw(); window.scrollTo(0, 0); look(); }
-  function look() { var me = P; me.err = ''; me.m = null; me.off = false; FxApi.contractLetter(me.id, me.again).then(function (r) { if (P !== me) return; if (r && r.ok) me.m = r; else { me.err = r && r.error || 'The mail could not be shown.'; me.done = !!(r && r.done); me.off = !!(r && r.off); } draw(); }); }
+  function look() { var me = P; me.err = ''; me.m = null; me.off = false; me.doc = null; me.docErr = ''; FxApi.contractRead(me.id).then(function (r) { if (r && r.ok) me.doc = r.doc; else me.docErr = r && r.error || 'The contract could not be opened.'; if (P === me && !me.busy) draw(); });      // Change 730: the contract is there to read, under the mail
+    FxApi.contractLetter(me.id, me.again).then(function (r) { if (P !== me) return; if (r && r.ok) me.m = r; else { me.err = r && r.error || 'The mail could not be shown.'; me.done = !!(r && r.done); me.off = !!(r && r.off); } draw(); }); }
   function send() {
     var me = P; if (!me || me.busy || !me.m || me.end) return; me.busy = true; me.err = ''; draw();
     FxApi.contractSend(me.id, me.again).then(function (r) {
@@ -73,14 +74,14 @@ var FxSend = (function () {
   }
   function back(tab, id) { P = null; if (tab && page) page.tab(tab, id); draw(); window.scrollTo(0, 0); if (page) { var h = document.querySelector('#ctList'); if (h && tab) h.insertAdjacentHTML('beforebegin', '<p class="ctnote" id="ctSentNow" role="status">It is on its way. One moment, the list is being renewed…</p>'); page.renew().then(function () { var e = document.getElementById('ctSentNow'); if (e) e.remove(); }); } }
   function html() {
-    var top = '<div class="mktop"><strong>' + esc([P.name, P.id].filter(Boolean).join(' · ')) + '</strong><button type="button" class="obtn" id="sdBack"' + (P.busy ? ' disabled' : '') + '>Back to the list</button></div>', m = P.m;
+    var top = '<div class="bdhd"><button type="button" class="bdback" id="sdBack" aria-label="Back"' + (P.busy ? ' disabled' : '') + '><svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2L3 9l7 7"/></svg></button><div><h1>' + esc(P.name) + '</h1><span>' + esc(P.job || '') + '</span></div></div>', m = P.m;
     var err = P.err ? '<div class="gerr" id="sdErr" role="alert">' + esc(P.err) + '</div>' : '';
     if (!m) return '<div class="ctpage mk">' + top + (P.err ? '<div class="box">' + err + (P.done || P.off ? '' : '<div class="mkbtns"><button type="button" class="bigbtn" id="sdLook">Try again</button></div>') + '</div>' : '<div class="loadbox" role="status"><div class="spin"></div><div>Opening the email…</div></div>') + '</div>';
     var row = function (k, v) { return '<div class="sdrow"><span>' + k + '</span><strong>' + esc(v) + '</strong></div>'; };
-    return '<div class="ctpage mk">' + top + '<div class="box"><span class="h">' + (P.again ? 'Send it again?' : 'Send this contract?') + '</span><span class="sub">This is the email ' + esc(P.name) + ' gets. Nothing has left yet.</span>' +
+    return '<div class="bd mk">' + top + '<div class="box"><span class="h">' + (P.again ? 'Send it again?' : 'Send this contract?') + '</span><span class="sub">This is the email ' + esc(P.name) + ' gets. Nothing has left yet.</span>' +
       (m.test ? '<div class="gnote2" id="sdTest">This is a test movie. The email goes to the Studio\'s test address only, not to the person below.</div>' : '') + row('To', m.to) + (m.cc ? row('Copy', m.cc) : '') + row('From', m.from + ', your own email') + row('Subject', m.subject) + (m.files ? row('Attached', m.files === 1 ? '1 file' : m.files + ' files') : '') +
-      '<div class="sdmail" id="sdMail" tabindex="0" aria-label="The email">' + esc(m.text) + '</div>' + err +
-      '<div class="mkbtns">' + (P.done || P.off ? '' : '<button type="button" class="bigbtn" id="sdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Sending…' : P.again ? 'Send again' : 'Send') + '</button>') + '</div></div></div>';
+      '<div class="sdmail" id="sdMail" tabindex="0" aria-label="The email">' + esc(m.text) + '</div></div><h2 class="bdh2">The contract</h2>' + (P.doc ? FxSign.pages(P.doc) : '<p class="bdnote" role="status">' + esc(P.docErr || 'Opening the contract…') + '</p>') + err +
+      (P.done || P.off ? '' : '<div class="bdfoot"><button type="button" class="bdgo" id="sdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Sending…' : P.again ? 'Send again' : 'Send') + '</button></div>') + '</div>';
   }
   function paint(h) { h.innerHTML = html(); var on = function (id, f) { var e = h.querySelector('#' + id); if (e) e.onclick = f; }; on('sdBack', function () { if (!P.busy) back(P.done || P.off ? 'you' : ''); }); on('sdLook', function () { look(); draw(); }); on('sdGo', send); }
   return { closeAsk: closeAsk, light: light, button: button, buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint, host: function (p) { page = p; if (!p) { P = null; closeAsk(); } }, _state: function () { return P; }, _tick: tick };

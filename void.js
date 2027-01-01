@@ -8,6 +8,7 @@ var FxVoid = (function () {
   function studio(d) { return support() || /^studio$/i.test(d.role || ''); }      // Support is the Studio looking at the show
   function lp(d) { return !support() && /^lp$/i.test(d.role || ''); }
   function draw() { if (page) page.paint(); }
+  function state(id) { return { busy: busy[id] || '', text: said[id] || '' }; }      // what a box says after a press (Change 730)
   function byId(id) { var c = FxApi.pre.get('contracts'); return c && c.v && c.v.list ? c.v.list.filter(function (x) { return x.id === id; })[0] || null : null; }
   function money(n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 
@@ -28,7 +29,7 @@ var FxVoid = (function () {
     } else if (may) {
       if (c.rm && !c.st) main = b('obtn', 'remind', busy[c.id] === 'remind' ? 'Sending the reminder…' : 'Remind now', !!busy[c.id]);
       if (c.rm && c.st && studio(d)) main = b('obtn', 'start', busy[c.id] ? 'Starting…' : 'Start reminders again', !!busy[c.id]);
-      if (studio(d) || !c.so) rest.push(b('obtn ctdanger', 'voidpage', 'Void this contract'));
+      if (studio(d) || !c.so) rest.push(b('obtn ctdanger', 'voidpage', 'Cancel this contract'));
       if (c.s === 'sent' && !c.st && studio(d)) rest.push(b('obtn', 'stop', busy[c.id] === 'stop' ? 'Stopping…' : 'Stop reminders', !!busy[c.id]));
     }
     main = x.main + x.side + (x.main ? main.replace('ctmain', '') : main); rest = x.more.concat(rest);
@@ -80,14 +81,14 @@ var FxVoid = (function () {
   }
   function voidIt() {
     var me = P; if (!me || me.busy || !me.v) return;
-    if (String(me.reason).trim().length < 3) { me.err = 'Write why this contract is void.'; draw(); var t = document.getElementById('vdWhy'); if (t) t.focus(); return; }
+    if (String(me.reason).trim().length < 3) { me.err = 'Write why this contract is cancelled.'; draw(); var t = document.getElementById('vdWhy'); if (t) t.focus(); return; }
     me.busy = true; me.err = ''; draw();
     FxApi.contractVoid(me.id, me.reason).then(function (r) {
       me.busy = false;
-      if (!r || !r.ok) { var lost = !r || r._net || !r.error; me.err = lost ? 'It is not known whether the contract is void. Go back to the list and look, before you try again.' : r.error; me.done = lost || !!(r && (r.done || r.unsure)); if (P === me) draw(); return; }
+      if (!r || !r.ok) { var lost = !r || r._net || !r.error; me.err = lost ? 'It is not known whether the contract was cancelled. Go back to the list and look, before you try again.' : r.error; me.done = lost || !!(r && (r.done || r.unsure)); if (P === me) draw(); return; }
       var c = byId(me.id), d = FxApi.pre.get('contracts'); if (c) { c.s = 'void'; c.w = ''; delete c.rm; delete c.st; if (r.ask) { c.tell = 1; c.w = 'lp'; } }
       if (r.ask && d && d.v && lp(d.v) && P === me) { openTell(c || { id: me.id, n: me.name, j: me.job }); if (page) page.renew(); return; }
-      said[me.id] = r.ask ? 'This contract is void. The line producer chooses whether to tell ' + me.name + '.' : 'This contract is void.';
+      said[me.id] = r.ask ? 'This contract is cancelled. The line producer chooses whether to tell ' + me.name + '.' : 'This contract is cancelled.';
       if (P === me) back('closed', me.id); else if (page) page.renew();
     });
   }
@@ -107,23 +108,23 @@ var FxVoid = (function () {
   function payHtml(v) {
     if (v.s !== 'filed') return '';
     var p = v.pay, head = '<div class="gnote2" id="vdPay"><span>';
-    if (!p) return head + 'This contract is filed. The Fixer cannot read this movie\'s payments. Look in the weekly cash flow before you void it.</span></div>';
-    if (!p.weeks.length) return head + 'This contract is filed. The weekly cash flow has no payments under this name. The Fixer cannot see what the bank has paid.</span></div>';
-    return head + 'This contract is filed. The weekly cash flow has these amounts for ' + esc(v.name) + ': ' + p.weeks.map(function (w) { return 'week ' + w.w + ' ' + money(w.v); }).join(', ') + '. Together ' + money(p.total) + '. The Fixer cannot see what the bank has already paid.</span></div>';
+    if (!p) return head + 'This contract is done. The Fixer cannot read this movie\'s payments. Look in the weekly cash flow before you void it.</span></div>';
+    if (!p.weeks.length) return head + 'This contract is done. The weekly cash flow has no payments under this name. The Fixer cannot see what the bank has paid.</span></div>';
+    return head + 'This contract is done. The weekly cash flow has these amounts for ' + esc(v.name) + ': ' + p.weeks.map(function (w) { return 'week ' + w.w + ' ' + money(w.v); }).join(', ') + '. Together ' + money(p.total) + '. The Fixer cannot see what the bank has already paid.</span></div>';
   }
   function html() {
     var top = '<div class="mktop"><strong>' + esc([P.name, P.id].filter(Boolean).join(' · ')) + '</strong><button type="button" class="obtn" id="vdBack"' + (P.busy ? ' disabled' : '') + '>Back to the list</button></div>';
-    var err = P.err ? '<div class="gerr" id="vdErr" role="alert">' + esc(P.err) + '</div>' : '', wrap = function (x) { return '<div class="ctpage mk">' + top + x + '</div>'; };
+    var err = P.err ? '<div class="gerr" id="vdErr" role="alert">' + esc(P.err) + '</div>' : '', wrap = function (x) { return '<div class="bd mk">' + top + x + '</div>'; };
     var loading = function (t) { return wrap(P.err ? '<div class="box">' + err + (P.done || P.off ? '' : '<div class="mkbtns"><button type="button" class="bigbtn" id="vdLook">Try again</button></div>') + (P.what === 'tell' && !P.done ? '<div class="mkbtns"><button type="button" class="obtn" id="vdNo">Don\'t tell them</button></div>' : '') + '</div>' : '<div class="loadbox" role="status"><div class="spin"></div><div>' + t + '</div></div>'); };
     if (P.what === 'void') {
       if (!P.v) return loading('One moment…');
-      return wrap('<div class="box"><span class="h">Void this contract?</span><span class="sub">It is withdrawn. Its links stop working at once. Nothing is deleted. It cannot be made valid again.</span>' + payHtml(P.v) +
-        '<label class="vdlab" for="vdWhy">Why is it void?</label><textarea id="vdWhy" rows="3" maxlength="300">' + esc(P.reason) + '</textarea><p class="ctnote">' + esc(P.name) + ' does not see the reason.</p>' + err +
-        '<div class="mkbtns">' + (P.done ? '' : '<button type="button" class="bigbtn ctred" id="vdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Voiding…' : 'Void this contract') + '</button>') + '</div></div>');
+      return wrap('<div class="box"><span class="h">Cancel this contract?</span><span class="sub">It is withdrawn. Its links stop working at once. Nothing is deleted. It cannot be made valid again.</span>' + payHtml(P.v) +
+        '<label class="vdlab" for="vdWhy">Why is it cancelled?</label><textarea id="vdWhy" rows="3" maxlength="300">' + esc(P.reason) + '</textarea><p class="ctnote">' + esc(P.name) + ' does not see the reason.</p>' + err +
+        '<div class="mkbtns">' + (P.done ? '' : '<button type="button" class="bigbtn ctred" id="vdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Cancelling…' : 'Cancel this contract') + '</button>') + '</div></div>');
     }
     var m = P.m; if (!m) return loading('Opening the email…');
     var row = function (k, v) { return '<div class="sdrow"><span>' + k + '</span><strong>' + esc(v) + '</strong></div>'; };
-    return wrap('<div class="box"><span class="h">Tell ' + esc(P.name) + '?</span><span class="sub">The contract is void. Nothing has been sent about it.</span>' +
+    return wrap('<div class="box"><span class="h">Tell ' + esc(P.name) + '?</span><span class="sub">The contract is cancelled. Nothing has been sent about it.</span>' +
       (m.test ? '<div class="gnote2">This is a test movie. The email goes to the Studio\'s test address only, not to the person below.</div>' : '') + row('To', m.to) + (m.cc ? row('Copy', m.cc) : '') + row('From', m.from + ', your own email') + row('Subject', m.subject) +
       '<div class="sdmail" id="vdMail" tabindex="0" aria-label="The email">' + esc(m.text) + '</div>' + err +
       '<div class="mkbtns">' + (P.done ? '' : '<button type="button" class="bigbtn" id="vdSend"' + (P.busy ? ' disabled' : '') + '>' + (P.busy === 'send' ? 'Sending…' : 'Send it') + '</button><button type="button" class="obtn" id="vdNo"' + (P.busy ? ' disabled' : '') + '>Don\'t tell them</button>') + '</div></div>');
@@ -136,7 +137,7 @@ var FxVoid = (function () {
     var t = h.querySelector('#vdWhy'); if (t) t.oninput = function () { P.reason = this.value; };
     var f = id && h.querySelector('#' + id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
   }
-  return {
+  return { said: state,
     buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint,
     host: function (p) { page = p; if (!p) { P = null; more = ''; said = {}; busy = {}; } },
     dirty: function () { return !!P && (!!P.busy || !!String(P.reason || '').trim() && !P.done); }, _state: function () { return P; }
