@@ -26,8 +26,11 @@ var FxBoard = (function () {
     return c.by === 'studio' || c.cs === 'studio' ? isStudio(d) : isLp(d);
   }
   function lastName(c, d) { return c.by === 'studio' || c.cs === 'studio' ? 'The Studio' : d.lpName || 'The line producer'; }
+  // Change 731: a contract that only waits for something somebody else fills in is not this person's turn
+  function theirs(c) { return c.s === 'draft' && !!c.miss && !/c/.test(c.miss); }
   function mine(c, d) {
     if (c.s === 'void') return !!c.tell && isLp(d);
+    if (theirs(c) && isLp(d)) return false;
     if (c.psa && c.s === 'sent') return isLp(d) && !sending(c);
     if (c.s === 'draft' || c.s === 'nomail' || c.s === 'ask' || c.s === 'pscask' || c.s === 'repok') return c.psa ? isStudio(d) : isLp(d);
     if (c.s === 'ready') return second(c, d) && !!c.cs;
@@ -58,39 +61,60 @@ var FxBoard = (function () {
     var last = me2 ? 'You sign' : lastName(c, d) + ' signs', lastDone = me2 ? 'You signed' : lastName(c, d) + ' signed';
     var one, two, three = step(last, {});
     var offMail = d.mail && !d.mail.on;
-    var sendBtn = function (again) { return !psa && lpv && (c.sd || c.ag) && !offMail ? ['Send to ' + P, at('data-send', c.id) + (again || c.ag ? ' data-again="1"' : '')] : null; };
+    // Change 731: an orange step always has a button that solves it. What the app cannot do itself is done in the show's sheet.
+    var sheet = function () { return you && d.sheet ? ['Open the sheet', 'data-sheet="1"'] : null; };
+    var mailOn = function () { return you && lpv && d.mail && d.mail.gm && d.mail.mine ? [d.mail.why === 'ended' ? 'Approve contract mail' : 'Switch on contract mail', 'data-gm="1"'] : sheet(); };
+    var sendBtn = function (again) {
+      if (!you) return null;
+      if (!psa && lpv && (c.sd || c.ag)) return offMail ? mailOn() : ['Send to ' + P, at('data-send', c.id) + (again || c.ag ? ' data-again="1"' : '')];
+      return sheet();
+    };
+    var draftBtn = function () {
+      if (you && lpv && c.g && window.FxMake) {
+        if (c.miss && /c/.test(c.miss)) return ['Add company name', at('data-company', c.id)];
+        if (c.fx && c.a && d.make && mayMake()) return offMail ? mailOn() : ['Send to ' + P, at('data-remake', c.id)];
+        return sheet();
+      }
+      return sendBtn();
+    };
     if (c.s === 'draft') {
-      one = step('Not sent yet', { now: true, turn: you, btn: sendBtn() }); two = step(signs, {});
+      one = step('Not sent yet', { now: true, turn: you, btn: draftBtn() }); two = step(signs, {});
       if (c.cg) notes.push('Changed, not sent yet. The old link no longer works.' + (c.cg === 'back' ? ' They have to sign again.' : ''));
-      if (c.g && window.FxMake) notes.push(FxMake.why(c));
+      if (c.g && window.FxMake) {
+        if (c.miss) notes.push(FxMake.why({ g: c.miss }) + (theirs(c) ? ' The Studio adds this in the show\'s sheet.' : ''));
+        else if (!(c.fx && c.a)) notes.push('It was made without something that is filled in now. Make it again in the show\'s sheet.');
+      }
       if (!lpv && !psa) notes.push((d.lpName || 'The line producer') + ' sends it.');
     } else if (c.s === 'nomail') {
       one = step('The mail was not sent', { now: true, turn: you, btn: sendBtn(true) }); two = step(signs, {});
     } else if (sending(c)) {
       one = step(c.late ? 'Mail not sent yet' : 'Sending to ' + P + '…', { now: true }); two = step(signs, {});
-      if (c.late) notes.push(offMail ? 'Contract mail is off.' : 'Refresh to look again. If it still says this, tell the Admin.');
+      if (c.late && (lpv || isStudio(d))) {      // mail on: there is only looking again; mail off: the line producer switches it on
+        if (offMail) notes.push('Contract mail is off.');
+        two = step(signs, {}); one = step('Mail not sent yet', { now: true, turn: lpv && offMail, btn: offMail ? (lpv && d.mail.gm && d.mail.mine ? ['Switch on contract mail', 'data-gm="1"'] : lpv && d.sheet ? ['Open the sheet', 'data-sheet="1"'] : null) : ['Look again', 'data-again-look="1"'] });
+      }
     } else if (c.s === 'sent') {
       one = step(sentTo, { done: true, when: date(c.ds || c.d) });
       if (psa && lpv) { two = step('You sign', { now: true, turn: you }); notes.push('Use the link in your email to sign it.'); }
-      else two = step((psa ? (d.lpName || 'The line producer') : P) + ' has not signed', { now: true, btn: c.rm && !c.st && (lpv || isStudio(d)) ? [said.busy === 'remind' ? 'Sending…' : 'Remind', vd('remind', c) + (said.busy ? ' disabled' : '')] : null });
+      else two = step((psa ? (d.lpName || 'The line producer') : P) + ' has not signed', { now: true, btn: c.u && c.ag && lpv && !offMail ? ['Send it again', at('data-send', c.id) + ' data-again="1"'] : c.rm && !c.st && (lpv || isStudio(d)) ? [said.busy === 'remind' ? 'Sending…' : 'Remind', vd('remind', c) + (said.busy ? ' disabled' : '')] : null });
       if (c.st) notes.push('Reminders are stopped.');
     } else if (c.s === 'ask') {
       one = step(sentTo, { done: true, when: date(c.ds) });
-      two = step(P + ' asked for changes', { now: true, turn: you, btn: you && c.ch && c.a ? ['Change it', ch(c.ch, c)] : null });
+      two = step(P + ' asked for changes', { now: true, turn: you, btn: you && c.ch && c.a ? ['Change it', ch(c.ch, c)] : sheet() });
       if (you && c.ch && !c.a) notes.push('This one was made in the show\'s sheet. Change it there.');
     } else if (c.s === 'rep') {
       one = step('With their rep', { now: true }); two = step(signs, {});
       if (lpv && c.rr) notes.push('You can send it to ' + P + ' from Other choices.');
     } else if (c.s === 'repok') {
-      one = step('Their rep has no changes', { now: true, turn: you, btn: you && c.rr ? ['Send to ' + P, ch('ready', c)] : null }); two = step(signs, {});
+      one = step('Their rep has no changes', { now: true, turn: you, btn: you && c.rr ? ['Send to ' + P, ch('ready', c)] : sheet() }); two = step(signs, {});
     } else if (c.s === 'psc' || c.s === 'pscask') {
-      one = step(c.s === 'psc' ? 'With the service company' : 'The service company asked for a change', { now: true, turn: you }); two = step(signs, {});
+      one = step(c.s === 'psc' ? 'With the service company' : 'The service company asked for a change', { now: true, turn: you, btn: sheet() }); two = step(signs, {});
     } else if (c.s === 'ready') {
       one = step(sentTo, { done: true, when: date(c.ds) }); two = step(signed, { done: true, when: date(c.dr) });
       three = step(last, { now: true, turn: you, btn: you ? ['Sign', c.by === 'studio' || c.cs === 'studio' && isStudio(d) ? 'data-csgo="' + esc(c.id) + '"' : at('data-cs', c.id)] : null });
     } else if (c.s === 'approve') {
       one = step(sentTo, { done: true, when: date(c.ds) }); two = step(signed, { done: true, when: date(c.dr) });
-      three = step(me2 ? 'You approve it' : lastName(c, d) + ' approves it', { now: true, turn: you });
+      three = step(me2 ? 'You approve it' : lastName(c, d) + ' approves it', { now: true, turn: you, btn: sheet() });
       if (you) notes.push('Approve it in the show\'s sheet.');
     } else if (c.s === 'filed') {
       one = step(sentTo, { done: true, when: date(c.ds) }); two = step(signed, { done: true, when: date(c.dr) }); three = step(lastDone, { done: true, when: date(c.d) });
@@ -102,7 +126,7 @@ var FxBoard = (function () {
     } else { one = step('Look at it in the show\'s sheet', { now: true }); two = ''; three = ''; }
     if (c.ask) notes.unshift((c.r ? 'Their rep wrote: ' : 'They wrote: ') + '“' + c.ask + '”');
     if (c.u) notes.push('It is not known whether this email left. Look in your Sent folder before you send it again.');
-    if (c.m === 'fail' && !c.l) notes.push('One email could not be sent. The Admin has been told.');
+    if (c.m === 'fail' && !c.l && isStudio(d)) notes.push('One email could not be sent. The Admin has been told.');      // Change 731: the line producer hears of mail only when there is something to do
     return '<ol class="bdsteps">' + (one || '') + (two || '') + (c.s === 'void' || c.s === 'none' ? '' : three) + '</ol>' + notes.map(function (n) { return '<p class="bdnote">' + esc(n) + '</p>'; }).join('') + (said.text ? '<p class="bdnote" role="status">' + esc(said.text) + '</p>' : '');
   }
 

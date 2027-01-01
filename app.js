@@ -253,12 +253,28 @@
         : '<div class="showname' + (tk === 0 ? ' orglow' : '') + '">' + esc((S.data.show.title || '').toUpperCase()) + '</div>') +
       topList().map(btn).join('') + '<div class="divider"></div>' +
       GROUPS.map(function (g) { return '<div class="grp">' + g[0] + '</div>' + g[1].filter(allowed).map(btn).join(''); }).join('') +
+      (S.data.bar ? '<button type="button" class="nb bdnav" data-proxy="mePh">Profile</button><button type="button" class="nb bdnav" data-proxy="rfPh">Refresh</button>' : '') +
       '</nav>';
+  }
+  // Change 731: the bar at the bottom of a phone (David's design): Home, To do, Help, Menu. The number is the one on Home > Today.
+  var BARIC = { home: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>', todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>' };
+  function waiting() { return todayList().filter(function (x) { return x.group === 'you'; }).length; }
+  function barHtml() {
+    if (!S.data.bar) return '';
+    var n = waiting(), on = S.menu ? 'menu' : S.screen === 'home' ? S.tab === 'today' ? 'todo' : 'home' : S.screen === 'Help' ? 'help' : '';
+    return '<nav class="tabbar" aria-label="Main">' + [['home', 'Home'], ['todo', 'To do'], ['help', 'Help'], ['menu', 'Menu']].map(function (x) {
+      return '<button type="button" data-tabbar="' + x[0] + '"' + (on === x[0] ? ' aria-current="page"' : '') + (x[0] === 'menu' ? ' aria-expanded="' + !!S.menu + '" aria-controls="menu"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + BARIC[x[0]] + '</svg>' + x[1] + (x[0] === 'todo' && n ? '<span class="tbn">' + n + '</span>' : '') + '</button>';
+    }).join('') + '</nav>';
+  }
+  function barTap(k) {
+    if (k === 'menu') { S.menu = !S.menu; render(); return; }
+    if (k === 'help') { go('Help'); return; }
+    S.tab = k === 'todo' ? 'today' : 'start'; go('home');
   }
 
   function shellHtml() {
     var d = S.data, ph = phase(d.show), scrName = S.screen === 'home' ? 'Home' : label(S.screen);
-    return (S.support ? supBarHtml() : '') + '<div class="root' + (S.support ? ' insup' : '') + '">' +
+    return (S.support ? supBarHtml() : '') + '<div class="root' + (S.support ? ' insup' : '') + (d.bar ? ' hasbar' : '') + '">' +
       '<div class="phbar"><button id="ham" aria-label="Menu">' + (S.menu ? '✕' : '☰') + '</button>' +
       '<div class="w"><span>THE FIXER · ' + esc((d.show.title || '').toUpperCase()) + '</span><strong>' + esc(scrName) + '</strong></div>' + refreshBtn('Ph') + meBtn('Ph') + '</div>' +
       navHtml() +
@@ -266,7 +282,7 @@
       '<div class="top"><div class="toplt"><span class="date">' + esc(today().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</span><span class="phase">' + esc(ph.text) + '</span></div>' +
       '<span class="toprt">' + refreshBtn('Top') + meBtn('Top') + '</span></div>' +
       (S.screen === 'home' ? homeHtml(ph) : screenHtml(S.screen)) +
-      '</main>' + tourHtml() + '</div>';
+      '</main>' + barHtml() + tourHtml() + '</div>';
   }
 
   function homeHtml(ph) {
@@ -304,10 +320,12 @@
     var bs = !S.stale && d.budget ? d.budget.state : '';      // while the saved copy shows, the status is not known
     var next = steps.findIndex(function (x) { return built(x) && done.indexOf(x) < 0 && !(x === 'Budget' && bs === 'waiting'); }); if (S.stale && steps[next] === 'Budget') next = -1;
     var none = done.length === 0, left = steps.filter(function (x) { return done.indexOf(x) < 0; }).length;
-    return '<div class="col">' + waitingHtml() + '<div class="hero"><div class="t"><span class="kick">START HERE</span>' +
-      '<span class="head">' + (none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
-      '<span class="sub">' + (none ? 'Do these in order. Each one fills in the next.' : 'Open any step again, or take the tour.') + '</span></div>' +
-      '<button class="bigbtn" id="tour">▶ Take the 2-minute tour</button></div>' +
+    // Change 733: on a contracts show the box is a welcome, once: closed or used, it stays away. The tour stays on Help.
+    var once = !!d.bar, hero = once && !d.welcome ? '' : '<div class="hero"><div class="t"><span class="kick">START HERE</span>' +
+      '<span class="head">' + (once || none ? 'Welcome to ' + esc((d.show.title || '').toUpperCase()) : 'Your setup steps') + '</span>' +
+      '<span class="sub">' + (once || none ? 'Do these in order. Each one fills in the next.' : 'Open any step again, or take the tour.') + '</span></div>' +
+      '<button class="bigbtn" id="tour">▶ Take the 2-minute tour</button>' + (once ? '<button type="button" class="heroclose" id="welcomeClose" aria-label="Close">✕</button>' : '') + '</div>';
+    return '<div class="col">' + waitingHtml() + hero +
       '<span class="left">' + (left && !steps.some(function (x) { return built(x) && done.indexOf(x) < 0; }) ? 'Everything that works so far is done. More is coming.' : left ? left + ' of ' + steps.length + ' to go' : '✓ All set up. Your to-dos are on Today. Come back here any time.') + '</span>' +
       steps.map(function (x, n) {
         var isDone = done.indexOf(x) >= 0, isNext = n === next;
@@ -354,7 +372,7 @@
     if (x === 'Contracts' && ctShow()) return crumb(x) + '<div id="contractsHost"></div>';
     if (x === 'Budget') return '<div class="crumbs"><button data-go="home">Home</button><span class="sep">›</span><span class="cur">Budget</span></div><div id="budgetHost"></div>';
     if (x === 'Approvals' && window.FxSign && ctShow() && /^studio$/i.test(S.data && (S.data.realRole || S.data.user.role) || '')) return crumb(x) + '<div id="signHost"></div><div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div><span class="soon">COMING NEXT</span>';
-    return crumb(x) + (x === 'Help' ? '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + (gmHelp()) + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
+    return crumb(x) + (x === 'Help' ? (S.data && S.data.bar ? '<div class="box"><span class="h">The tour</span><button type="button" class="obtn" id="tour">▶ Take the 2-minute tour</button></div>' : '') + '<div class="box"><span class="h">Ask the Admin</span><span class="sub">Write your question in one line. The Admin gets the details of the screen you were on, so you never need to send a screen grab. The Studio can open your show to help you.</span>' + (window.FxReport ? FxReport.ask() : '') + '</div>' + (installLink() ? '<div class="box"><span class="h">Install the app</span><span class="sub">Get The Fixer as an icon on this device.</span>' + installLink() + '</div>' : '') + (window.FxInstall ? FxInstall.phoneBox() : '') + (gmHelp()) + '<div class="box"><span class="h">Approvals</span><span class="sub">' + esc(ONE.Approvals[1]) + '</span></div>' : '') +
       (x === 'Approvals' ? '<div class="box">' + APPROVE.map(function (a) { return '<span class="h">' + esc(a) + '</span>'; }).join('') + '</div>' : '') + '<span class="soon">COMING NEXT</span>';
   }
 
@@ -393,9 +411,13 @@
     $app.querySelectorAll('[data-or]').forEach(function (b) { b.onclick = function () { tourTo(Number(b.getAttribute('data-or'))); }; });
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; };
     on('ham', function () { S.menu = !S.menu; render(); });
+    $app.querySelectorAll('[data-tabbar]').forEach(function (b) { b.onclick = function () { barTap(b.getAttribute('data-tabbar')); }; });
+    $app.querySelectorAll('[data-proxy]').forEach(function (b) { b.onclick = function () { S.menu = false; var n = b.closest('nav'); if (n) n.classList.remove('open'); var t = document.getElementById(b.getAttribute('data-proxy')); if (t) t.click(); }; });
     on('staleAgain', function () { load(); });
     on('supExit', function () { if (!window.FxMake || FxMake.guard(exitSupport)) exitSupport(); }); on('supFix', toggleFix);
-    on('tour', function () { tourTo(0); });
+    var welcomeDone = function () { if (S.data && S.data.welcome) { S.data.welcome = 0; FxApi.welcomeSeen(); } };
+    on('tour', function () { welcomeDone(); tourTo(0); });
+    on('welcomeClose', function () { welcomeDone(); render(); });
     on('orx', function () { S.tour = null; S.menu = false; render(); });
     on('ornext', function () { var last = tourSteps().length - 1; if (S.tour >= last) { S.tour = null; go('home'); } else tourTo(S.tour + 1); });
     on('mvSwitch', askMovie);
@@ -524,7 +546,7 @@
     };
     go1();
   }
-  function dataOf(r, role) { return { user: r.user, show: r.show, progress: (r.progress || []).slice(), steps: r.steps, soon: r.soon || [], tick: Object.assign({}, r.tick), realRole: role, budget: r.budget, sg: r.sg }; }
+  function dataOf(r, role) { return { user: r.user, show: r.show, progress: (r.progress || []).slice(), steps: r.steps, soon: r.soon || [], tick: Object.assign({}, r.tick), realRole: role, budget: r.budget, bar: r.bar, welcome: r.welcome, sg: r.sg }; }
   // Ticks (Change 686). The back end decides; { step: { done, at } } comes with every answer that read or saved that page. The one that was read last counts. true = a tick changed.
   function ticked(d, t) {
     var ch = false; d.tick = d.tick || {};
@@ -553,7 +575,7 @@
     var y = window.pageYOffset, n = $app.querySelector('nav.menu'), ny = n ? n.scrollTop : 0, f = document.activeElement && document.activeElement.id;
     if (S.screen === 'Globals' || S.screen === 'Budget' || S.screen === 'Contracts' && $app.querySelector('#contractsHost') && ctShow()) {
       var t = document.createElement('div'); t.innerHTML = shellHtml();
-      ['.supbar', '.phbar', 'nav.menu', '.top'].forEach(function (q) { var a = $app.querySelector(q), b = t.querySelector(q); if (a && b) a.replaceWith(b); }); bindShell();
+      ['.supbar', '.phbar', 'nav.menu', '.tabbar', '.top'].forEach(function (q) { var a = $app.querySelector(q), b = t.querySelector(q); if (a && b) a.replaceWith(b); }); bindShell();
     } else render();
     n = $app.querySelector('nav.menu'); if (n) n.scrollTop = ny; window.scrollTo(0, y); if (f && /^(me|rf)(Top|Ph)$/.test(f)) document.getElementById(f).focus({ preventScroll: true });
   }
@@ -616,7 +638,8 @@
 
   // Last of all, when Home has long been drawn: the contracts, for the Today list. Only the few lines Today shows are kept, in memory (never in fx_home). (Change 693)
   function warmContracts() { if (FxApi.contractsGet && window.FxContracts) { var d = S.data; Promise.resolve(FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (S.data === d && r) contractsTold(r); }); } }
-  function contractsTold(r) { if (!S.data) return; var bad = !r.ok, T = bad ? S.data.ct || [] : FxContracts.todo(r); if (bad === !!S.data.ctBad && JSON.stringify(T) === JSON.stringify(S.data.ct || [])) return; S.data.ct = T; S.data.ctBad = bad; if (S.view === 'app' && S.screen === 'home') redraw(); }
+  function barCount() { var b = $app.querySelector('[data-tabbar="todo"]'); if (!b) return; var s = b.querySelector('.tbn'), n = waiting(); if (!n) { if (s) s.remove(); return; } if (!s) { s = document.createElement('span'); s.className = 'tbn'; b.appendChild(s); } s.textContent = n; }
+  function contractsTold(r) { if (!S.data) return; var bad = !r.ok, T = bad ? S.data.ct || [] : FxContracts.todo(r); if (bad === !!S.data.ctBad && JSON.stringify(T) === JSON.stringify(S.data.ct || [])) return; S.data.ct = T; S.data.ctBad = bad; barCount(); if (S.view === 'app' && S.screen === 'home') redraw(); }
 
   // ---------- Studio support ----------
   var fixTimer = null;
@@ -682,7 +705,7 @@
     var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code || (place && place.s) ? null : FxApi.home.get();
     S.refreshFail = '';
     if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
-      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, soon: c.soon || [], realRole: '' };
+      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, soon: c.soon || [], bar: c.bar, welcome: c.welcome, realRole: '' };
       S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
     } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
     FxApi.me(code).then(function (r) {

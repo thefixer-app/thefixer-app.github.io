@@ -510,7 +510,7 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 .bd .mkdoc.bdpage{max-height:none;overflow:visible;border:0;border-radius:6px;background:#fff;color:#1a2433;padding:18px;font-size:15px;line-height:22px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
 .bdpn{align-self:flex-end;font-size:13px;color:#55657a}
 .bd.sg h2,.bdh2{margin:12px 0 0;font-size:18px;font-weight:700}
-.bd.sg img.fxsaved{display:block;width:100%;height:100px;object-fit:contain;background:#fff;border-radius:12px}
+.bd.sg img.fxsaved{display:block;width:100%;max-width:none;height:100px;object-fit:contain;background:#fff;border-radius:12px}
 .bdredo{align-self:flex-end;min-height:44px;border:0;background:transparent;color:#4fe3ff;font:inherit;font-size:16px;font-weight:600;padding:0}
 #sgPad{display:flex;flex-direction:column;gap:8px}
 .bdfoot{position:sticky;bottom:0;z-index:20;background:#1f2c40;padding:12px 16px calc(16px + env(safe-area-inset-bottom));margin:6px 0 0}
@@ -522,13 +522,47 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 .root.bdpg main>.crumbs,.root.bdpg main>.hdr,.root.bdpg main>.lead{display:none}
 .root.bdpg main>.top .toplt{visibility:hidden}
 .bdnav{display:none!important}
+.tabbar{display:none}
 @media (max-width:700px){
   .root.bdpg .phbar{background:#1f2c40;height:auto;min-height:calc(72px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0}
   .root.bdpg .phbar>button{width:44px;height:44px;border:0;border-radius:12px;background:#354964}
   .root.bdpg .phbar .rfbtn,.root.bdpg .phbar .mebtn{display:none}
   .root.bdpg .phbar .w span{font-size:13px;font-weight:400;letter-spacing:0;opacity:1;color:#c5d0df}.root.bdpg .phbar .w strong{font-size:22px;line-height:26px}
   .root.bdpg .bdtop,.root.bdpg main>.top{display:none}
-  .root.bdpg .bdnav{display:block!important}
   .root.bdsub .phbar{display:none}.root.bdsub main{padding-top:0}
-  .root.bdsub .bdhd{position:sticky;top:var(--sup,0px);z-index:40;background:#1f2c40;margin:0 -14px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+  .root.bdsub .bdhd{position:sticky;top:var(--sup,0px);z-index:40;background:#1f2c40;margin:0 -14px;width:auto;max-width:none;align-self:stretch;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
 }
+
+/* Change 731: the bar at the bottom of a phone (design of 2027-01-01). Hidden while signing, sending or making a contract: Back is at the top there. */
+@media (max-width:700px){
+  .root.hasbar .bdnav{display:block!important}
+  .root.hasbar .phbar #ham,.root.hasbar .phbar .rfbtn,.root.hasbar .phbar .mebtn{display:none}
+  .root.hasbar .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:75;padding:6px max(8px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#1f2c40;border-top:1px solid #4a5f7d}
+  .tabbar button{flex:1;min-width:0;min-height:56px;border:0;background:transparent;color:#dce4ee;font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;padding:0}
+  .tabbar button[aria-current]{color:#4fe3ff}
+  .tabbar svg{width:24px;height:24px}
+  .tabbar .tbn{position:absolute;top:4px;left:calc(50% + 8px);min-width:20px;height:20px;box-sizing:border-box;border-radius:10px;background:#ffc46b;color:#1a2433;font-size:13px;line-height:20px;font-weight:700;padding:0 5px}
+  .root.hasbar main{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+  .root.hasbar nav.menu{bottom:calc(6px + 56px + max(18px,env(safe-area-inset-bottom)))}
+  body:has(.tabbar) .newver,body:has(.tabbar) .rfnote,body:has(.tabbar) .orcard{bottom:calc(90px + env(safe-area-inset-bottom))}
+  .root.hasbar:has(main .ctpage.mk,main .bd.sg,main .bd.mk,main .bdhd) .tabbar{display:none}
+  .root.hasbar:has(main .ctpage.mk,main .bd.sg,main .bd.mk,main .bdhd) main{padding-bottom:16px}
+  .root.hasbar:has(main .bd.sg,main .bd.mk,main .bdhd) main{padding-bottom:0}
+}
+
+/* Change 731: who is signing, Draw or Type, and the tick box */
+.bdwho{border-radius:14px;background:#354964;padding:12px 16px;display:flex;flex-direction:column}.bdwho strong{font-size:18px}.bdwho span{font-size:15px;line-height:21px;color:#dce4ee}
+.bdseg{display:flex}.bdseg button{flex:1;min-height:46px;border:2px solid #4fe3ff;background:transparent;color:#4fe3ff;font:inherit;font-size:17px;font-weight:700}
+.bdseg button:first-child{border-radius:999px 0 0 999px}.bdseg button:last-child{border-radius:0 999px 999px 0}.bdseg button[aria-pressed="true"]{background:#4fe3ff;color:#0d1b2a}
+.bd #sgName.bdtype,.bd .bdtype{width:100%;box-sizing:border-box;height:100px;border:0;border-radius:12px;background:#fff;color:#1a2433;font:inherit;font-style:italic;font-size:26px;text-align:center;padding:0 14px}
+.bd #sgName.bdtype::placeholder,.bd .bdtype::placeholder{color:#6b7a90;font-size:17px;font-style:normal}
+.bd .bdagree{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:21px}.bd .bdagree input{width:26px;height:26px;flex:none;margin:0;accent-color:#8ee6b0}
+.bd.sg .fxpad{margin-top:0}.bd.sg .fxpadt{display:none}.bd.sg .fxpad canvas{border:0;border-radius:12px;max-width:none}.bd.sg .fxpad.ini canvas{max-width:260px}
+.bd.sg .fxpadrow{justify-content:flex-end}.bd.sg .fxpadrow .obtn{border:0;background:transparent;color:#4fe3ff;font-weight:600;padding:0;align-self:flex-end}
+.bd.sg .fxpadmsg{min-height:2.8em}.bd.sg .bdnone{display:none}
+.bdspot em{font-size:22px;color:#1a2433;font-weight:700}
+@media (max-width:700px){.bd.sg>.bdfoot{margin-left:-14px;margin-right:-14px;width:auto;max-width:none;align-self:stretch}}
+/* Change 733: the close button of the welcome box */
+.hero{position:relative}
+.heroclose{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.hero:has(.heroclose) .t{padding-right:34px}

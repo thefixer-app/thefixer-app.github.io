@@ -77,7 +77,7 @@ var FxApi = (function () {
         var t = token(); if (!t) return null;
         var o = JSON.parse(localStorage.getItem(HKEY) || 'null');
         if (!o || o.v !== 2 || o.th !== hash(t) || (o.m || '') !== movie || !o.show) { if (o) home.clear(); return null; }
-        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [], soon: Array.isArray(o.soon) ? o.soon.map(txt) : [] };
+        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [], soon: Array.isArray(o.soon) ? o.soon.map(txt) : [], bar: o.bar ? 1 : 0, welcome: o.welcome ? 1 : 0 };
       } catch (e) { return null; }
     },
     put: function (r) {
@@ -85,7 +85,7 @@ var FxApi = (function () {
         var t = token(); if (!t || support || !r || !r.show || !r.user) return;
         var sh = r.show, first = txt(String(r.user.name || '').trim().split(/\s+/)[0]);
         var o = { v: 2, th: hash(t), m: movie, first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
-          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt), soon: (r.soon || []).map(txt) };
+          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt), soon: (r.soon || []).map(txt), bar: r.bar ? 1 : 0, welcome: r.welcome ? 1 : 0 };
         var old = JSON.parse(localStorage.getItem(HKEY) || 'null');
         if (old && (old.th !== o.th || (old.m || '') !== o.m || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
         localStorage.setItem(HKEY, JSON.stringify(o));
@@ -212,6 +212,10 @@ var FxApi = (function () {
     },
     me: function (link) { return link ? call('me', { link: String(link).slice(0, 60) }, { movie: '', support: null }) : call('me'); },
     showRefresh: function () { return call('showRefresh'); },
+    welcomeSeen: function () {      // Change 733: the saved copy of Home forgets the box at once
+      try { var o = JSON.parse(localStorage.getItem(HKEY) || 'null'); if (o) { o.welcome = 0; localStorage.setItem(HKEY, JSON.stringify(o)); } } catch (e) {}
+      return call('welcomeSeen');
+    },
     onTick: function (fn) { tickFn = fn; },
     globalsGet: function () { return call('globalsGet'); },
     saveGlobals: function (changes, base, newLlc) { return call('saveGlobals', { changes: changes, base: base, newLlc: !!newLlc }); },
@@ -254,7 +258,7 @@ var FxApi = (function () {
     // countersigning (Change 722): the line producer's, or with studio = true the Studio's own (composer contracts)
     countersignView: function (id, studio) { return call(studio ? 'studioSignView' : 'countersignView', { id: id }); },
     contractRead: function (id) { return call('contractRead', { id: id }); },
-    countersignDo: function (id, studio, name, seen, sign) { return call(studio ? 'studioSign' : 'countersignDo', Object.assign({ id: id, name: name, agree: true, seen: seen }, sign)); },      // sign = { picture, save } or { use: 'saved' } (Change 725)
+    countersignDo: function (id, studio, name, seen, sign) { return call(studio ? 'studioSign' : 'countersignDo', Object.assign({ id: id, name: name, agree: true, seen: seen }, sign)); },      // sign = { picture, save }, { use: 'saved' } (Change 725) or { use: 'typed' } (Change 731); sent only after the box is ticked
     sigGet: function () { return call('sigGet'); },
     sigSave: function (sig, ini) { return call('sigSave', { sig: sig, ini: ini }); },
     sigDelete: function () { return call('sigDelete'); },

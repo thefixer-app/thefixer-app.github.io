@@ -84,5 +84,5 @@ var FxSend = (function () {
       (P.done || P.off ? '' : '<div class="bdfoot"><button type="button" class="bdgo" id="sdGo"' + (P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Sending…' : P.again ? 'Send again' : 'Send') + '</button></div>') + '</div>';
   }
   function paint(h) { h.innerHTML = html(); var on = function (id, f) { var e = h.querySelector('#' + id); if (e) e.onclick = f; }; on('sdBack', function () { if (!P.busy) back(P.done || P.off ? 'you' : ''); }); on('sdLook', function () { look(); draw(); }); on('sdGo', send); }
-  return { closeAsk: closeAsk, light: light, button: button, buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint, host: function (p) { page = p; if (!p) { P = null; closeAsk(); } }, _state: function () { return P; }, _tick: tick };
+  return { open: open, closeAsk: closeAsk, light: light, button: button, buttons: buttons, tie: tie, on: function () { return !!P; }, paint: paint, host: function (p) { page = p; if (!p) { P = null; closeAsk(); } }, _state: function () { return P; }, _tick: tick };
 })();

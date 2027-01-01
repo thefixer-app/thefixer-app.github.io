@@ -186,10 +186,10 @@ var FxMake = (function () {
     if (V.wait) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status" id="mkMaking"><div class="spin"></div><div data-turn="' + esc(JSON.stringify(makingWords())) + '" data-at="' + V.at + '">' + esc(turn(makingWords(), V.at)) + '</div><div class="ctnote">This can take a minute. You can close this page. Nothing is lost.</div></div></div>';
     if (V.err) return '<div class="ctpage mk">' + top + '<div class="box"><div class="gerr" role="alert">' + esc(V.err) + '</div><div class="mkbtns">' + (V.failed ? (mayMake() ? '<button type="button" class="bigbtn" data-mk="reopen">Open the answers again</button>' : '') : '<button type="button" class="bigbtn" data-mk="reload">Try again</button>') + '</div></div></div>';
     if (!V.doc) return '<div class="ctpage mk">' + top + '<div class="loadbox" role="status"><div class="spin"></div><div>Opening the contract…</div></div></div>';
-    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Not sent yet</span><span class="sub" id="mkReady">' + esc(why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span>' + ((inList(V.id) || {}).cg ? '<span class="sub">This is the new version. The old link no longer works.</span>' : '') + '<span class="sub">Read the whole contract before you send it. ' + (/\bends in \d{4}\b/.test(JSON.stringify(V.doc)) ? '"Ends in" and four digits stands for a number on file. The contract itself has the whole number, and they check it when they sign. ' : '') + '"On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns">' + (window.FxSend ? FxSend.button(inList(V.id), 'bigbtn') : '') + '<button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
+    return '<div class="ctpage mk">' + top + '<div class="box mkdone"><span class="h">Not sent yet</span><span class="sub" id="mkReady">' + esc((inList(V.id) || {}).fx ? 'Press Send. It is made again with what was missing, and you see the email before it leaves.' : why(inList(V.id)) ? why(inList(V.id)) + fix(inList(V.id)) : SOON) + '</span>' + ((inList(V.id) || {}).cg ? '<span class="sub">This is the new version. The old link no longer works.</span>' : '') + '<span class="sub">Read the whole contract before you send it. ' + (/\bends in \d{4}\b/.test(JSON.stringify(V.doc)) ? '"Ends in" and four digits stands for a number on file. The contract itself has the whole number, and they check it when they sign. ' : '') + '"On file" stands for what only the contract itself shows. Words in [ ] are filled in when they sign.</span>' + (mayMake() ? '<div class="mkbtns">' + (window.FxSend ? FxSend.button(inList(V.id), 'bigbtn') : '') + ((inList(V.id) || {}).fx ? '<button type="button" class="bigbtn" data-mk="remake">Send to ' + esc(FxBoard.first(inList(V.id))) + '</button>' : '') + '<button type="button" class="obtn" data-mk="change">Change something</button></div>' : '') + '</div><article class="mkdoc" id="mkDoc" tabindex="0" aria-label="The contract">' + blocks(V.doc) + '</article></div>';
   }
   function inList(id) { var c = FxApi.pre.get('contracts'); return id && c && c.v.list ? c.v.list.filter(function (x) { return x.id === id; })[0] || null : null; }
-  function fix(c) { return (c.g.indexOf('c') >= 0 ? ' Add it in Globals, then ' : ' When it is there, ') + (c.a ? 'press Change and make the contract again.' : 'make the contract again in the show\'s sheet.'); }
+  function fix(c) { if (c.fx) return ''; return (c.g.indexOf('c') >= 0 ? ' Add it in Globals, then ' : ' When it is there, ') + (c.a ? 'press Change and make the contract again.' : 'make the contract again in the show\'s sheet.'); }
   function html() { return V ? docHtml() : wizard(); }
 
   // ---- doing ----
@@ -198,7 +198,7 @@ var FxMake = (function () {
   function to(n) { if (n > 1 && own()) n = 1; M.step = Math.max(0, Math.min(4, n)); M.err = M.err && !(form() && people()) ? M.err : ''; draw(); top(); }
   function act(w, v, el) {
     if (w === 'list') { V = null; showing = false; draw(); top(); return; }
-    if (V) { if (w === 'change' || w === 'reopen') change(V.key); if (w === 'reload') openDoc(V.key, V.name, V.id); return; }
+    if (V) { if (w === 'change' || w === 'reopen') change(V.key); if (w === 'reload') openDoc(V.key, V.name, V.id); if (w === 'remake') { var rc = inList(V.id); if (rc) remake(rc); } return; }
     if (w === 'step') return to(+v);
     if (w === 'again') { M.err = ''; load(); return draw(); }
     if (w === 'type') { if (v === M.type) return; M = fresh(v); load(); return draw(); }
@@ -236,10 +236,28 @@ var FxMake = (function () {
     var seen = function (j) {
       if (W[key] !== me || !j) return; if (j.s === 'asked' && j.again && Date.now() - me.at > 25000 * me.runs) begin(); if (j.s === 'asked' || j.s === 'making') return;
       if (j.s === 'ready' && V && V.key === key && !me.doc && me.out && Date.now() - me.at < 65000) { me.late = me.late || Date.now(); if (Date.now() - me.late < 12000) return; }      // the row says it is ready; the contract itself is on its way with the answer of the run (Change 699). Not longer than that.
-      delete W[key]; put(j); if (V && V.key === key) { if (j.s === 'ready') openDoc(key, j.n, j.id, me.doc); else { V.wait = false; V.failed = true; V.err = j.m || 'The contract was not made.'; } }
+      delete W[key]; put(j); if (V && V.key === key) { if (j.s === 'ready' && V.send) return toSend(V.send); if (j.s === 'ready') openDoc(key, j.n, j.id, me.doc); else { V.wait = false; V.failed = true; V.err = j.m || 'The contract was not made.'; } }
       draw(); if (page) page.renew(); else { FxApi.pre.forget('contracts'); FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); }).then(function (r) { if (r && r.ok && window.FxApp) FxApp.contracts(r); }); } };
     var look = function () { if (W[key] !== me) return; if (Date.now() - me.at > 900000) { delete W[key]; return; } FxApi.contractState(key).then(function (r) { if (W[key] !== me) return; if (r && r.ok) seen(r.job); else if (r && !r._net && !/went wrong|answering/i.test(r.error || '')) { delete W[key]; return; } setTimeout(look, me.n++ < 20 ? 3000 : 6000); }); };
     if (run) begin(); setTimeout(look, 3000);
+  }
+  // Change 731: a Draft printed without the company name is made again under its number, then the mail is shown. Nothing leaves before the person presses Send there.
+  function remake(c) {
+    var v = V = { key: c.a, name: c.n, id: c.id, wait: true, at: Date.now(), send: { id: c.id, n: c.n, j: c.j } }; showing = true; draw(); top();
+    var bad = function (t) { if (V !== v) return; v.wait = false; v.failed = true; v.err = t; draw(); };
+    FxApi.contractAnswers(c.a).then(function (r) {
+      if (V !== v) return; if (!r || !r.ok) return bad(r && r.error || 'The contract could not be made again.');
+      var a = r.answers, key = uuid();
+      FxApi.contractMake(key, a.type, { party: a.party, id: a.id, llcId: a.llcId || '', riders: a.riders || [], line: a.line || '', f: a.f || {} }, r.name, r.from || c.a, '').then(function (q) {
+        if (V !== v) return; if (!q || !q.ok) return bad(q && q.error || 'The contract could not be made again.');
+        v.key = key; put(q.job); watch(key, true); draw();
+      });
+    });
+  }
+  // the list is read again first, so the page after this knows the new contract
+  function toSend(c) {
+    var v = V, go = function () { if (V !== v) return; V = null; showing = false; FxSend.open(c); };
+    FxApi.pre.forget('contracts'); if (page) page.renew().then(go, go); else go();
   }
   function openDoc(key, name, id, doc) { V = { key: key, name: name, id: id }; var v = V; if (doc) { v.doc = doc; draw(); top(); return; } draw(); top(); FxApi.contractView(key).then(function (r) { if (V !== v) return; if (r && r.ok) { v.doc = r.doc; v.id = r.id; v.name = r.name; } else v.err = r && r.error || 'The contract could not be opened.'; draw(); }); }
   function change(key, mode) {      // Change 728: mode 'resend' | 'back' = a sent or signed one, made again under its number
@@ -301,7 +319,7 @@ var FxMake = (function () {
   function away() { V = null; showing = false; }      // the page before sending takes over (Change 712)
   var showing = false, clock = 0; function begin0() { showing = true; V = null; draw(); top(); }
   return {
-    ahead: function () { if (mayMake()) ahead(); }, copy: copy, change: change, fresh: fromName, away: away, reading: function () { return !!(V && V.doc && !M); },
+    ahead: function () { if (mayMake()) ahead(); }, remake: remake, copy: copy, change: change, fresh: fromName, away: away, reading: function () { return !!(V && V.doc && !M); },
     host: function (p) { page = p; if (!p) { V = null; showing = !!(M && M.stale); } }, on: function () { return !!V || !!M && showing; }, paint: function (h) { paint(h); }, strip: strip, buttons: buttons, tie: tie, soon: SOON, why: function (c) { var t = why(c); return t && t + fix(c); },
     blocks: blocks, dirty: dirty, guard: guard, running: function () { return !!(M && (M.busy || M.add && M.add.busy)); }, drop: function () { M = null; V = null; W = {}; ask = null; showing = false; var d = document.getElementById('mkAskHost'); if (d) d.remove(); }, _state: function () { return { M: M, V: V, W: W }; }
   };

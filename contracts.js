@@ -2,18 +2,18 @@
 var FxContracts = (function () {
   'use strict';
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var X = null, cold = 120000;                            // X = the open page: { d answer, err, y where the list stood, read the contract that is open }
+  var X = null, cold = 120000, back = '';                            // X = the open page: { d answer, err, y where the list stood, read the contract that is open }
 
   function tabOf(c, role) { return c.tell && /^lp$/i.test(role) ? 'you' : c.s === 'filed' ? 'done' : c.s === 'void' || c.s === 'none' ? 'closed' : c.w === (/^studio$/i.test(role) ? 'studio' : 'lp') ? 'you' : 'them'; }
   function name(c) { return c.n || c.id || 'No name'; }
   function asked(c) { return c.s === 'pscask' ? 'The service company asked for a change' : name(c) + (c.r ? '\'s rep' : '') + ' asked for a change'; }
-  function notReady(c) { return c.g && window.FxMake ? FxMake.why(c) : ''; }      // a Draft that was printed without the company name, the title or the dates (Change 699)
+  function notReady(c) { return c.g && !c.fx && window.FxMake ? FxMake.why({ g: c.miss || c.g }) : ''; }      // a Draft that was printed without the company name, the title or the dates (Change 699)
   function sending(c) { return c.s === 'sent' && c.l && c.m === 'wait'; }      // the contract's own mail is in the outbox (Change 712)
 
   // For Home > Today: what waits for this person. Numbers and names only, kept in memory.
   function todo(r) {
     if (!r || !r.ok || !r.on || !r.list) return [];
-    var mine = r.list.filter(function (c) { return tabOf(c, r.role) === 'you'; }), o = [], firm = function (L) { return L.some(function (c) { return c.s === 'draft' && /c/.test(c.g || ''); }); }, add = function (s, one, many, gap) { var n = mine.filter(function (c) { return c.s === s && (s !== 'draft' || !notReady(c) === !gap); }).length; if (n) o.push({ group: 'you', head: n + ' ' + (n === 1 ? one : many), text: gap && firm(mine) ? 'Your company name is missing. Add it in Globals.' : gap ? 'Something from the show\'s sheet is missing.' : '', btn: 'See the contracts', to: 'Contracts' }); };
+    var mine = r.list.filter(function (c) { return tabOf(c, r.role) === 'you'; }), o = [], firm = function (L) { return L.some(function (c) { return c.s === 'draft' && /c/.test(c.miss || ''); }); }, add = function (s, one, many, gap) { var n = mine.filter(function (c) { return c.s === s && (s !== 'draft' || !notReady(c) === !gap); }).length; if (n) o.push({ group: 'you', head: n + ' ' + (n === 1 ? one : many), text: gap && firm(mine) ? 'Your company name is missing. Add it in Globals.' : gap ? 'Something from the show\'s sheet is missing.' : '', btn: 'See the contracts', to: 'Contracts' }); };
     add('nomail', 'contract did not leave', 'contracts did not leave'); add('draft', 'contract is ready to send', 'contracts are ready to send');
     if (r.mail && !r.mail.on && r.make) o.forEach(function (x) { if (/ready to send$/.test(x.head)) x.text = 'Contract mail is off. Switch it on first.'; }); add('draft', 'contract cannot be sent yet', 'contracts cannot be sent yet', true); add('ready', 'contract waits for you to sign', 'contracts wait for you to sign'); add('approve', 'contract waits for your approval', 'contracts wait for your approval'); add('void', 'cancelled contract: tell the person or not', 'cancelled contracts: tell the people or not');
     var A = mine.filter(function (c) { return c.s === 'ask' || c.s === 'pscask'; }), max = A.length > 5 ? 4 : 5;
@@ -29,11 +29,10 @@ var FxContracts = (function () {
   // The bar at the top of the page is the design's own while this page is on a movie with contracts: menu, movie, "Contracts", the magnifying glass.
   function frame(on) {
     var root = document.querySelector('#app .root'); if (!root) return; root.classList.toggle('bdpg', !!on);
-    var bar = root.querySelector('.phbar'), who = bar && bar.querySelector('.w span'), old = bar && bar.querySelector('#bdFindPh'), nav = root.querySelector('nav.menu');
+    var bar = root.querySelector('.phbar'), who = bar && bar.querySelector('.w span'), old = bar && bar.querySelector('#bdFindPh');
     if (!on) { if (old) old.remove(); return; }
     if (who) who.textContent = (window.FxApp && FxApp.state.data && FxApp.state.data.show.title || '').toUpperCase();
     if (bar && !old) { var b = document.createElement('button'); b.type = 'button'; b.id = 'bdFindPh'; b.setAttribute('aria-label', 'Search contracts'); b.innerHTML = magnifier(); b.onclick = find; bar.appendChild(b); }
-    if (nav && !nav.querySelector('.bdnav')) [['Refresh', 'rfPh'], ['Profile', 'mePh']].forEach(function (x) { var n = document.createElement('button'); n.type = 'button'; n.className = 'nb bdnav'; n.textContent = x[0]; n.onclick = function () { var t = document.getElementById(x[1]); if (t) t.click(); }; nav.appendChild(n); });
   }
   function over(on) { var root = document.querySelector('#app .root'); if (root) root.classList.toggle('bdsub', !!on); }      // a page over the list: its own bar says the name and the job
   function find() {
@@ -56,7 +55,7 @@ var FxContracts = (function () {
     if (window.FxChange && FxChange.on()) { leave(was); FxChange.paint(h); return; }      // Change 728
     if (window.FxMake && FxMake.on()) { leave(was); FxMake.paint(h); if (window.FxSend) FxSend.tie(h, d); return; }
     if (X.read) { leave(was); paintRead(h); return; }
-    var at = was && anchor(), y = X.y, title = window.FxApp && FxApp.state.data && FxApp.state.data.show.title || '';
+    var want = X.want, at = was && anchor(), y = X.y, title = window.FxApp && FxApp.state.data && FxApp.state.data.show.title || '';
     var soon = d.make ? '' : '<p class="bdnote" id="ctSoon">Making and sending contracts comes next. Until then use the show\'s sheet.</p>';
     var mail = d.mail && !d.mail.on && window.FxSend ? FxSend.light(d) : '';      // contract mail shows only when it is off or needs approval again
     h.innerHTML = '<div class="bd"><div class="bdtop"><div><span>' + esc(title) + '</span><h1>Contracts</h1></div><button type="button" id="bdFind" aria-label="Search contracts">' + magnifier() + '</button></div>' +
@@ -64,11 +63,25 @@ var FxContracts = (function () {
       (d.make && window.FxMake ? FxMake.strip(d) : soon) + mail + (d.part ? '<p class="bdnote">Some columns are missing in the show\'s sheet, so some details can be missing here.</p>' : '') + '<div class="bdlist" id="ctList">' + listHtml() + '</div></div>';
     var q = h.querySelector('#ctQ'); if (q) q.oninput = function () { FxBoard.q(q.value); part(); };
     h.querySelector('#bdFind').onclick = find; tie();
-    if (X.y != null) { X.y = null; setTimeout(function () { window.scrollTo(0, y); }, 0); }
+    if (want && d.list) { X.want = ''; X.y = null; var w = box(want); if (w) setTimeout(function () { w.scrollIntoView({ block: 'center' }); }, 0); }      // Change 731: back from Globals to this contract
+    else if (X.y != null) { X.y = null; setTimeout(function () { window.scrollTo(0, y); }, 0); }
     else if (at) { var n = h.querySelector('#ctList [data-box="' + String(at.k).replace(/["\\]/g, '\\$&') + '"]'); if (n) window.scrollBy(0, n.getBoundingClientRect().top - at.top); }
   }
+  function box(k) { return X.host.querySelector('#ctList [data-box="' + String(k).replace(/["\\]/g, '\\$&') + '"]'); }
+  function one(id) { return X.d.list.filter(function (x) { return x.id === id; })[0]; }
+  // Change 731: the buttons that solve an orange step
+  function tieSteps(h) {
+    h.querySelectorAll('[data-sheet]').forEach(function (b) { b.onclick = function () { window.open(X.d.sheet, '_blank', 'noopener'); }; });
+    h.querySelectorAll('[data-again-look]').forEach(function (b) { b.onclick = function () { b.disabled = true; FxApp.refresh(); }; });
+    h.querySelectorAll('[data-remake]').forEach(function (b) { b.onclick = function () { var c = one(b.getAttribute('data-remake')); if (c) FxMake.remake(c); }; });
+    h.querySelectorAll('[data-company]').forEach(function (b) { b.onclick = function () {
+      var id = b.getAttribute('data-company');
+      FxGlobals.wantBack('llcName', 'Your company', function () { back = id; FxApi.pre.forget('contracts'); FxApp.leave('Contracts'); });
+      FxApp.leave('Globals');
+    }; });
+  }
   function leave(was) { if (was) X.y = window.scrollY; }
-  function tie() { if (window.FxVoid) FxVoid.tie(X.host); if (window.FxChange) FxChange.tie(X.host); if (window.FxSign) FxSign.tie(X.host, X.d); if (X.d.make && window.FxMake) FxMake.tie(X.host, X.d); if (window.FxSend) FxSend.tie(X.host, X.d); FxBoard.tie(X.host);
+  function tie() { tieSteps(X.host); if (window.FxVoid) FxVoid.tie(X.host); if (window.FxChange) FxChange.tie(X.host); if (window.FxSign) FxSign.tie(X.host, X.d); if (X.d.make && window.FxMake) FxMake.tie(X.host, X.d); if (window.FxSend) FxSend.tie(X.host, X.d); FxBoard.tie(X.host);
     X.host.querySelectorAll('[data-read]').forEach(function (b) { b.onclick = function () { read(b.getAttribute('data-read')); }; }); }
   // ---- "Read it" ----
   function read(id) {
@@ -96,7 +109,7 @@ var FxContracts = (function () {
     var mine = X; (FxApi.pre.pending('contracts') || FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (X !== mine) return; took(r); show(); if (r && r.ok && window.FxApp && FxApp.contracts) FxApp.contracts(r); });
   }
   function open(el) {
-    X = { host: el, d: null, err: '', y: null, read: null }; var P = { paint: function () { if (X) paint(); },      // also before the list is there (Change 729)
+    X = { host: el, d: null, err: '', y: null, read: null, want: back }; back = ''; var P = { paint: function () { if (X) paint(); },      // also before the list is there (Change 729)
        renew: function () { return renew().then(function (r) { if (r && r.apply) r.apply(); return r; }); }, tab: function () {} };      // Change 730: one list, so there is no tab to move to; the page stands where it stood
     if (window.FxMake) FxMake.host(P); if (window.FxSign) FxSign.host(P); if (window.FxSend) FxSend.host(P); if (window.FxVoid) FxVoid.host(P); if (window.FxChange) FxChange.host(P);
     var c = FxApi.pre.get('contracts'); if (c) took(c.v);

@@ -322,6 +322,7 @@
   }
   function settle() {                          // idle: leave if the person was waiting to, and show the status
     var go = G.afterSave; G.afterSave = '';
+    if (G.then && !go && !pending().length && !G.failMsg && String(G.base[G.then.key] || '').trim()) { var then = G.then.fn; G.then = null; setTimeout(then, 0); return; }
     if (go && !pending().length && !G.failMsg) { finishLeave(go); return; }
     if (G.waitLeave && !pending().length && !G.failMsg) { G.waitLeave = false; if (window.FxApp) window.FxApp.leave('home'); return; }
     G.waitLeave = false;
@@ -375,15 +376,15 @@
   function finishLeave(to) { var f = G.onLeave; G.leave = ''; if (f) f(to); }
 
   // ---- public ----
-  var wantStep = '';
+  var wantStep = '', wantThen = null;      // Change 731: opened for one box; when it is saved, go back
   function open(el) {
-    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, sent: null, again: false, failMsg: '', savedAt: null, afterSave: '', waitLeave: false, leaveBusy: false, newLlc: false, leave: '', loc: null, locMsg: '' };
+    host = el; G = { step: 0, d: null, vals: {}, base: {}, error: '', saved: '', saving: false, sent: null, again: false, failMsg: '', savedAt: null, afterSave: '', waitLeave: false, leaveBusy: false, newLlc: false, leave: '', loc: null, locMsg: '', then: wantThen }; wantThen = null;
     var t0 = Date.now(), first = function (r) {
       if (!G) return;
       if (!r || !r.ok) { G.error = (r && r.error) || 'Globals could not be loaded.'; paint(); return; }
       G.d = r; G.vals = fromServer(r); G.base = JSON.parse(JSON.stringify(G.vals)); G.ms = Date.now() - t0;
       if (wantStep) { var i = STEPS.indexOf(wantStep); if (i >= 0) G.step = i; wantStep = ''; }
-      paint();
+      paint(); if (G.then) { var box = host.querySelector('input[data-k="' + G.then.key + '"]'); if (box) box.focus(); }
     };
     var c = FxApi.pre.get('globals');
     if (c) {                                   // Home already loaded it quietly: show it at once, then refresh behind the scenes
@@ -414,5 +415,5 @@
   function stepName() { return G ? STEPS[G.step] || '' : ''; }
   function isOpen() { return !!G; }
   function close() { G = null; host = null; }
-  window.FxGlobals = { running: running, renew: renew, stepName: stepName, wantStep: function (n) { wantStep = n; }, open: open, guard: guard, dirty: dirty, busy: busy, pending: function () { return G ? pending() : []; }, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
+  window.FxGlobals = { running: running, renew: renew, stepName: stepName, wantStep: function (n) { wantStep = n; }, wantBack: function (key, step, fn) { wantStep = step; wantThen = { key: key, fn: fn }; }, open: open, guard: guard, dirty: dirty, busy: busy, pending: function () { return G ? pending() : []; }, close: close, isOpen: isOpen, rehost: rehost, _state: function () { return G; } };
 })();
