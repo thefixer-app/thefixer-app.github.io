@@ -77,7 +77,7 @@ var FxApi = (function () {
         var t = token(); if (!t) return null;
         var o = JSON.parse(localStorage.getItem(HKEY) || 'null');
         if (!o || o.v !== 2 || o.th !== hash(t) || (o.m || '') !== movie || !o.show) { if (o) home.clear(); return null; }
-        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [], soon: Array.isArray(o.soon) ? o.soon.map(txt) : [], bar: o.bar ? 1 : 0, welcome: o.welcome ? 1 : 0 };
+        return { first: txt(o.first), show: o.show, progress: Array.isArray(o.progress) ? o.progress.map(txt) : [], steps: Array.isArray(o.steps) ? o.steps.map(txt) : [], soon: Array.isArray(o.soon) ? o.soon.map(txt) : [], bar: o.bar ? 1 : 0, welcome: o.welcome ? 1 : 0, ctl: Array.isArray(o.ctl) ? o.ctl.slice(0, 20).map(txt) : [], oth: Number(o.oth) || 0 };
       } catch (e) { return null; }
     },
     put: function (r) {
@@ -85,7 +85,7 @@ var FxApi = (function () {
         var t = token(); if (!t || support || !r || !r.show || !r.user) return;
         var sh = r.show, first = txt(String(r.user.name || '').trim().split(/\s+/)[0]);
         var o = { v: 2, th: hash(t), m: movie, first: first, show: { title: txt(sh.title), prepStart: txt(sh.prepStart), prepEnd: txt(sh.prepEnd), shootStart: txt(sh.shootStart), shootEnd: txt(sh.shootEnd), postStart: txt(sh.postStart) },
-          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt), soon: (r.soon || []).map(txt), bar: r.bar ? 1 : 0, welcome: r.welcome ? 1 : 0 };
+          progress: (r.progress || []).map(txt), steps: (r.steps || []).map(txt), soon: (r.soon || []).map(txt), bar: r.bar ? 1 : 0, welcome: r.welcome ? 1 : 0, ctl: (r.ctl || []).slice(0, 20).map(txt), oth: Number(r.oth) || 0 };
         var old = JSON.parse(localStorage.getItem(HKEY) || 'null');
         if (old && (old.th !== o.th || (old.m || '') !== o.m || old.first !== o.first || (old.show && old.show.title !== o.show.title))) home.clear();   // the person or the show changed: wipe, then keep the new one
         localStorage.setItem(HKEY, JSON.stringify(o));

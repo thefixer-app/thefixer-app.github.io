@@ -1,9 +1,9 @@
 {
- "v": "734",
+ "v": "736",
  "files": {
-  "api.js": "3f4cc157314c3c34accf2f461ffbfd9af3dabe6a2975de07bce01703e58fb22c",
+  "api.js": "c81c33c8f4dbaee04e78c17cd69f485d7840009bb3fdad1d553e1e56996fbcab",
   "app.css": "ceaf6c49df50d8f249587dfdad498778aece3ba61075bb1282c3079eb8fe0f13",
-  "app.js": "14d78f56fc82a759e7f822f0e54b11ee86462b0c9b890f58dfd7ee91aceab34a",
+  "app.js": "3ca746b9e2c905fe40cf7d68496ae33ccf5637b75f0ce4999befba4a02f3488d",
   "approve.js": "b173d1cb00d0fe01f91e169da9b489bfa4b8c89d6a0cd16da96a82c85ce0a126",
   "board.js": "7cbec6de1a1909a69ba59b4c3f58d13870208f948e2ab8fdeb5c7f2676aada8c",
   "budget-math.js": "ad8b6836ddd101e8749a1408ff4a58959b985a4016b6415130b62cdac1b68b68",
@@ -15,7 +15,7 @@
   "icons/icon-192.png": "198dcd4152b25b226d142e0fdf93e94b771b08261629e94244042a66dc91f974",
   "icons/icon-512.png": "f84fffd29b07c2c46ba709dc85180e536849384e3798e706dd5237c94e08ea60",
   "icons/icon-maskable-512.png": "50a3028c49a405e2e70b66a448078bcee0cb58aa7e13cf09b7664e43bb1a21df",
-  "index.html": "0f568cb1d3e90560a7f3a366c729adbdc61fb05bafb62a6287f06aa0f86dfc63",
+  "index.html": "0e033f01cd82c54f3452aee32ee448d7f3c7013dae23f1a894040d79da3deaf0",
   "install.js": "71a811046061dc439118d2e5945a2cb037db04e5596ab74d47e17f8d8aab1b0e",
   "make.js": "255cef20aaaecf1ffb81f2181c8fb4718be6d6972b5425ce7f04092d9555df11",
   "manifest.webmanifest": "4889b9198769acb329781efb3d8419c92fd022c78c2bc512921c0481b64a4465",

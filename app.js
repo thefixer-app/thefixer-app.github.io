@@ -297,15 +297,28 @@
 
   // ---------- Today (Change 684): what needs this person first, then what waits for somebody else. All of it comes with `me`; nothing extra is asked. ----------
   function todayList() {
-    if (S.stale || !S.data || !allowed('Budget') || !/^(lp|studio)$/i.test(S.data.user.role || '')) return [];
+    if (S.stale) return S.data && S.data.bar ? held().concat(heldOther()) : [];      // Change 736: the last known cards until `me` answers
+    if (!S.data || !allowed('Budget') || !/^(lp|studio)$/i.test(S.data.user.role || '')) return [];
     var studio = /^studio$/i.test(S.data.user.role), W = waits(), title = (S.data.show.title || 'This movie').toUpperCase();
     var L = W.map(function (w, i) { var o = FxApprove.todo({ state: 'waiting', at: w.at, byName: w.byName }, true); o.title = (w.title || (w.own ? title : 'A show')).toUpperCase(); o.wait = i; o.btn = 'Review it'; return o; });
     if (!W.some(function (w) { return w.own; })) { var b = FxApprove.todo(S.data.budget, studio); if (studio) b.title = title; L.push(b); }      // the same budget is never listed twice
-    return (S.data.ct || []).concat(L);
+    return (S.data.ct || held()).concat(L);
+  }
+  // Change 736: the number on "To do" is whole from the start. What is kept on the device: the lines of the contract cards (no names) and how many other cards there were.
+  function card(head, to, btn) { return { group: 'you', head: head, text: 'Checking…', btn: btn, to: to }; }
+  function held() { return S.data && S.data.bar && S.data.ct == null ? (S.data.ctl || []).map(function (h) { return card(h, 'Contracts', 'See the contracts'); }) : []; }
+  function heldOther() { var o = []; for (var i = 0; i < (S.data.oth || 0); i++) o.push(card('Budget', 'Budget', 'Open the budget')); return o; }
+  function keepHome() {
+    var d = S.data; if (S.support || !d) return;
+    if (d.bar && !S.stale) {
+      if (d.ct != null) d.ctl = d.ct.filter(function (x) { return x.group === 'you'; }).map(function (x) { return /^\d/.test(x.head) ? x.head : 'Someone asked for a change'; });
+      d.oth = waiting() - (d.ct != null ? d.ct.filter(function (x) { return x.group === 'you'; }).length : held().length);
+    }
+    FxApi.home.put(d);
   }
   function todayHtml(L) {
     var back = '<button class="obtn tdback" data-tab="start">← Back to Start here</button>';
-    if (S.stale) return '<div class="box"><span class="h">' + (S.refreshFail ? 'The budget status is not known yet' : 'Checking the budget…') + '</span>' + (S.refreshFail ? '<span class="sub">Press Try again above.</span>' : '') + back + '</div>';
+    if (S.stale && !L.length) return '<div class="box"><span class="h">' + (S.refreshFail ? 'The budget status is not known yet' : 'Checking the budget…') + '</span>' + (S.refreshFail ? '<span class="sub">Press Try again above.</span>' : '') + back + '</div>';
     if (!L.length) return '<div class="box"><span class="h">Nothing is due yet</span><span class="sub">Your to-dos show up here as you work through Start here: contracts to send, money requests, approvals and deadlines.</span>' + back + '</div>';
     return '<div class="col today">' + [['you', 'YOUR TURN'], ['studio', 'WAITING FOR THE STUDIO'], ['lp', 'WITH THE LINE PRODUCER'], ['done', 'DONE']].map(function (g) {
       var M = L.filter(function (x) { return x.group === g[0]; }); if (!M.length) return '';
@@ -537,7 +550,7 @@
           if (r.choose) { RF = null; load(); return; }
           RF = null; FxApi.pre.drop(); took(r);
           if (x.show) S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget);
-          if (!S.support) FxApi.home.put(S.data);
+          if (!S.support) keepHome();
           if (p.apply) p.apply();
           if (!allowed(S.screen)) go('home', false, true); else redraw();
           updated(); warm();
@@ -559,15 +572,15 @@
   if (FxApi.onTick) FxApi.onTick(function (t) {
     if (!S.data) return; if (S.support && S.home && S.support.movie && S.support.movie === FxApi.movie()) ticked(S.home, t);
     if (!ticked(S.data, t)) return;
-    if (!S.support && !S.stale) FxApi.home.put(S.data);
+    if (!S.support && !S.stale) keepHome();
     if (S.view === 'app' && S.screen === 'home') redraw();
   });
   // what `me` answered becomes what the shell shows (the first load and Refresh)
   function took(r) {
     if (r.me) S.me = r.me; else if (!S.support) S.me = r.user;
     if (!S.support) S.movies = r.movies || [];
-    var old = S.data && S.data.tick, ct = S.data && S.data.ct;
-    S.data = dataOf(r, S.support ? 'Studio' : r.user.role); S.data.waiting = r.waiting; S.data.ct = ct; ticked(S.data, old);      // what this page already heard about a step may be newer than what `me` found stored
+    var old = S.data && S.data.tick, ct = S.data && S.data.ct, ctl = S.data && S.data.ctl;
+    S.data = dataOf(r, S.support ? 'Studio' : r.user.role); S.data.waiting = r.waiting; S.data.ct = ct; S.data.ctl = ctl; ticked(S.data, old);      // what this page already heard about a step may be newer than what `me` found stored
     if (r.support) S.support = Object.assign(S.support || {}, { fixUntil: r.support.fixUntil });
   }
   // Draw again and stay in the same place. Globals and Budget draw themselves; only what is around them is changed, so nobody who types loses the box.
@@ -604,7 +617,7 @@
     if (S.data.waiting && !S.support && a.state !== 'waiting') S.data.waiting = S.data.waiting.filter(function (w) { return !w.own; });
     if (S.support && S.home && S.home.waiting && a.state !== 'waiting') S.home.waiting = S.home.waiting.filter(function (w) { return w.show !== S.support.show; });
     if (S.support && S.home && S.support.movie && S.support.movie === FxApi.movie()) { S.home.budget = a; S.home.progress = (S.home.progress || []).filter(function (x) { return x !== 'Budget'; }).concat(a.state === 'approved' ? ['Budget'] : []); }      // Support on the Studio person's own open movie
-    if (!S.support && !S.stale) FxApi.home.put(S.data);
+    if (!S.support && !S.stale) keepHome();
   }
   // From the Budget page, the review and Unlock: also when the person is back on Home before the answer comes (Change 684)
   function budgetTold(a) { budgetNow(a); if (S.view === 'app' && S.screen === 'home') redraw(); }
@@ -632,14 +645,15 @@
   });
 
   // ---------- shared speed: load what the next screen needs quietly once Home is showing (memory only) ----------
-  function warm() { if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }).then(function () {          // then the budget, for the people who may see it
+  function warm() { if (S.data && S.data.bar && S.data.user && /^(lp|studio)$/i.test(S.data.user.role || '')) warmContracts();      // Change 736: not behind Globals and the budget
+    if (window.FxApi && FxApi.pre) FxApi.pre.warm('globals', function () { return FxApi.globalsGet(); }).then(function () {          // then the budget, for the people who may see it
     if (S.data && !S.stale && /^(lp|studio)$/i.test(S.data.user.role || '') && FxApi.budgetGet) {
       var d = S.data; Promise.resolve(FxApi.pre.warm('budget', function () { return FxApi.budgetGet(); })).then(function (r) { if (S.data === d && !d.budget && r && r.ok && r.appr) budgetTold(r.appr); if (S.data === d) warmContracts(); }); } }); }      // a show without a status row: this answer comes anyway and knows better (Change 684)
 
   // Last of all, when Home has long been drawn: the contracts, for the Today list. Only the few lines Today shows are kept, in memory (never in fx_home). (Change 693)
-  function warmContracts() { if (FxApi.contractsGet && window.FxContracts) { var d = S.data; Promise.resolve(FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (S.data === d && r) contractsTold(r); }); } }
+  function warmContracts() { if (FxApi.contractsGet && window.FxContracts) { var m = FxApi.movie(), s = S.support; Promise.resolve(FxApi.pre.warm('contracts', function () { return FxApi.contractsGet(); })).then(function (r) { if (S.data && FxApi.movie() === m && S.support === s && r) contractsTold(r); }); } }      // Change 736: an answer is kept also when `me` has answered in between
   function barCount() { var b = $app.querySelector('[data-tabbar="todo"]'); if (!b) return; var s = b.querySelector('.tbn'), n = waiting(); if (!n) { if (s) s.remove(); return; } if (!s) { s = document.createElement('span'); s.className = 'tbn'; b.appendChild(s); } s.textContent = n; }
-  function contractsTold(r) { if (!S.data) return; var bad = !r.ok, T = bad ? S.data.ct || [] : FxContracts.todo(r); if (bad === !!S.data.ctBad && JSON.stringify(T) === JSON.stringify(S.data.ct || [])) return; S.data.ct = T; S.data.ctBad = bad; barCount(); if (S.view === 'app' && S.screen === 'home') redraw(); }
+  function contractsTold(r) { if (!S.data) return; var bad = !r.ok, T = bad ? S.data.ct : FxContracts.todo(r); if (bad === !!S.data.ctBad && S.data.ct != null && JSON.stringify(T) === JSON.stringify(S.data.ct)) return; S.data.ct = T; S.data.ctBad = bad; barCount(); if (!S.stale) keepHome(); if (S.view === 'app' && S.screen === 'home') redraw(); }
 
   // ---------- Studio support ----------
   var fixTimer = null;
@@ -705,7 +719,7 @@
     var my = ++loadSeq, code = S.support ? '' : link(), c = S.support || code || (place && place.s) ? null : FxApi.home.get();
     S.refreshFail = '';
     if (c) {                                   // a saved copy of Home (title, dates, first name, ticks only): draw it now, refresh when the back end answers
-      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, soon: c.soon || [], bar: c.bar, welcome: c.welcome, realRole: '' };
+      S.me = null; S.data = { user: { name: c.first, role: '' }, show: c.show, progress: c.progress, steps: c.steps, soon: c.soon || [], bar: c.bar, welcome: c.welcome, ctl: c.ctl, oth: c.oth, realRole: '' };
       S.stale = true; S.view = 'app'; S.screen = fromHash(); slowTimers(); render(); warm();
     } else { S.stale = false; S.view = 'loading'; slowTimers(); render(); }
     FxApi.me(code).then(function (r) {
@@ -725,7 +739,7 @@
       var was = S.stale; S.stale = false; S.refreshFail = '';
       if (!S.support) { if (code) dropLink(); if (FxApi.setMovie) FxApi.setMovie(r.movie || ''); S.note = ''; }
       took(r);
-      if (!S.support) FxApi.home.put(S.data);
+      if (!S.support) keepHome();
       var sh = document.getElementById('splashShow'); if (sh) sh.textContent = (r.show.title || '').toUpperCase();
       if (S.view === 'install') return;         // the show is ready for when the person leaves the Install page
       if (place && place.s && !S.support) { if (isStudio()) { enterSupport(place.s.show, place.s.as, place.screen); return; } dropPlace(); }      // a new version was loaded in Support view: back to the same person
@@ -734,7 +748,7 @@
       // The back end answered from its stored copy of the show facts and says it is old: ask it to re-read the show file in the background (slow, nobody waits).
       if (r.factsStale && !S.support) FxApi.showRefresh().then(function (x) {
         if (my !== loadSeq || !x || !x.ok || !x.show || !S.data) return;
-        S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget); FxApi.home.put(S.data);
+        S.data.show = x.show; if (x.waiting) S.data.waiting = x.waiting; if (x.budget) budgetNow(x.budget); keepHome();
         if (S.view === 'app' && S.screen === 'home') render();
       });
     });
