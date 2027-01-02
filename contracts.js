@@ -60,7 +60,7 @@ var FxContracts = (function () {
     var mail = d.mail && !d.mail.on && window.FxSend ? FxSend.light(d) : '';      // contract mail shows only when it is off or needs approval again
     h.innerHTML = '<div class="bd"><div class="bdtop"><div><span>' + esc(title) + '</span><h1>Contracts</h1></div><button type="button" id="bdFind" aria-label="Search contracts">' + magnifier() + '</button></div>' +
       (FxBoard.searching() ? '<input id="ctQ" type="search" maxlength="80" placeholder="Search by name or job" aria-label="Search by name or job" autocomplete="off" value="' + esc(FxBoard.q()) + '">' : '') +
-      (d.make && window.FxMake ? FxMake.strip(d) : soon) + mail + (d.part ? '<p class="bdnote">Some columns are missing in the show\'s sheet, so some details can be missing here.</p>' : '') + '<div class="bdlist" id="ctList">' + listHtml() + '</div></div>';
+      (window.FxSend ? FxSend.banner() : '') + (d.make && window.FxMake ? FxMake.strip(d) : soon) + mail + (d.part ? '<p class="bdnote">Some columns are missing in the show\'s sheet, so some details can be missing here.</p>' : '') + '<div class="bdlist" id="ctList">' + listHtml() + '</div></div>';
     var q = h.querySelector('#ctQ'); if (q) q.oninput = function () { FxBoard.q(q.value); part(); };
     h.querySelector('#bdFind').onclick = find; tie();
     if (want && d.list) { X.want = ''; X.y = null; var w = box(want); if (w) setTimeout(function () { w.scrollIntoView({ block: 'center' }); }, 0); }      // Change 731: back from Globals to this contract

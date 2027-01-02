@@ -54,7 +54,7 @@ var FxBoard = (function () {
 
   // The three steps of one contract, and the lines of plain words under them.
   function steps(c, d, said) {
-    var P = first(c), you = mine(c, d), me2 = second(c, d), notes = [], s = [], psa = c.psa, lpv = isLp(d);
+    var P = first(c), you = mine(c, d), me2 = second(c, d), notes = [], warn = false, s = [], psa = c.psa, lpv = isLp(d);
     var sentTo = psa ? (lpv ? 'Sent to you' : 'Sent to ' + (d.lpName || 'the line producer')) : 'Sent to ' + P;
     var signs = psa ? (lpv ? 'You sign' : (d.lpName || 'The line producer') + ' signs') : P + ' signs';
     var signed = psa ? (lpv ? 'You signed' : (d.lpName || 'The line producer') + ' signed') : P + ' signed';
@@ -66,13 +66,13 @@ var FxBoard = (function () {
     var mailOn = function () { return you && lpv && d.mail && d.mail.gm && d.mail.mine ? [d.mail.why === 'ended' ? 'Approve contract mail' : 'Switch on contract mail', 'data-gm="1"'] : sheet(); };
     var sendBtn = function (again) {
       if (!you) return null;
-      if (!psa && lpv && (c.sd || c.ag)) return offMail ? mailOn() : ['Send to ' + P, at('data-send', c.id) + (again || c.ag ? ' data-again="1"' : '')];
+      if (!psa && lpv && (c.sd || c.ag)) return offMail ? mailOn() : ['Review and send', at('data-send', c.id) + (again || c.ag ? ' data-again="1"' : '')];
       return sheet();
     };
     var draftBtn = function () {
       if (you && lpv && c.g && window.FxMake) {
         if (c.miss && /c/.test(c.miss)) return ['Add company name', at('data-company', c.id)];
-        if (c.fx && c.a && d.make && mayMake()) return offMail ? mailOn() : ['Send to ' + P, at('data-remake', c.id)];
+        if (c.fx && c.a && d.make && mayMake()) return offMail ? mailOn() : ['Review and send', at('data-remake', c.id)];
         return sheet();
       }
       return sendBtn();
@@ -85,6 +85,7 @@ var FxBoard = (function () {
         else if (!(c.fx && c.a)) notes.push('It was made without something that is filled in now. Make it again in the show\'s sheet.');
       }
       if (!lpv && !psa) notes.push((d.lpName || 'The line producer') + ' sends it.');
+      warn = lpv && !psa && !!(c.sd || c.fx && c.a && d.make);      // Change 737: made, and still to be sent by the person looking
     } else if (c.s === 'nomail') {
       one = step('The mail was not sent', { now: true, turn: you, btn: sendBtn(true) }); two = step(signs, {});
     } else if (sending(c)) {
@@ -127,7 +128,7 @@ var FxBoard = (function () {
     if (c.ask) notes.unshift((c.r ? 'Their rep wrote: ' : 'They wrote: ') + '“' + c.ask + '”');
     if (c.u) notes.push('It is not known whether this email left. Look in your Sent folder before you send it again.');
     if (c.m === 'fail' && !c.l && isStudio(d)) notes.push('One email could not be sent. The Admin has been told.');      // Change 731: the line producer hears of mail only when there is something to do
-    return '<ol class="bdsteps">' + (one || '') + (two || '') + (c.s === 'void' || c.s === 'none' ? '' : three) + '</ol>' + notes.map(function (n) { return '<p class="bdnote">' + esc(n) + '</p>'; }).join('') + (said.text ? '<p class="bdnote" role="status">' + esc(said.text) + '</p>' : '');
+    return '<ol class="bdsteps">' + (one || '') + (two || '') + (c.s === 'void' || c.s === 'none' ? '' : three) + '</ol>' + (warn ? '<p class="bdnot">Not sent. You still have to review and send it.</p>' : '') + notes.map(function (n) { return '<p class="bdnote">' + esc(n) + '</p>'; }).join('') + (said.text ? '<p class="bdnote" role="status">' + esc(said.text) + '</p>' : '');
   }
 
   // ---- other choices: only what is possible for this status and this person ----

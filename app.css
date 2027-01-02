@@ -526,7 +526,7 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 @media (max-width:700px){
   .root.bdpg .phbar{background:#1f2c40;height:auto;min-height:calc(72px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0}
   .root.bdpg .phbar>button{width:44px;height:44px;border:0;border-radius:12px;background:#354964}
-  .root.bdpg .phbar .rfbtn,.root.bdpg .phbar .mebtn{display:none}
+  .root.bdpg:not(.hasbar) .phbar .rfbtn,.root.bdpg .phbar .mebtn{display:none}
   .root.bdpg .phbar .w span{font-size:13px;font-weight:400;letter-spacing:0;opacity:1;color:#c5d0df}.root.bdpg .phbar .w strong{font-size:22px;line-height:26px}
   .root.bdpg .bdtop,.root.bdpg main>.top{display:none}
   .root.bdsub .phbar{display:none}.root.bdsub main{padding-top:0}
@@ -536,7 +536,7 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 /* Change 731: the bar at the bottom of a phone (design of 2027-01-01). Hidden while signing, sending or making a contract: Back is at the top there. */
 @media (max-width:700px){
   .root.hasbar .bdnav{display:block!important}
-  .root.hasbar .phbar #ham,.root.hasbar .phbar .rfbtn,.root.hasbar .phbar .mebtn{display:none}
+  .root.hasbar .phbar #ham,.root.hasbar .phbar .mebtn{display:none}
   .root.hasbar .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:75;padding:6px max(8px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#1f2c40;border-top:1px solid #4a5f7d}
   .tabbar button{flex:1;min-width:0;min-height:56px;border:0;background:transparent;color:#dce4ee;font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;padding:0}
   .tabbar button[aria-current]{color:#4fe3ff}
@@ -546,6 +546,7 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
   .root.hasbar nav.menu{bottom:calc(6px + 56px + max(18px,env(safe-area-inset-bottom)))}
   body:has(.tabbar) .newver,body:has(.tabbar) .rfnote,body:has(.tabbar) .orcard{bottom:calc(90px + env(safe-area-inset-bottom))}
   .root.hasbar:has(main .ctpage.mk,main .bd.sg,main .bd.mk,main .bdhd) .tabbar{display:none}
+  .root.hasbar:has(main .ctpage.mk,main .bd.sg,main .bd.mk,main .bdhd) .phbar .rfbtn{display:none}      /* Change 737: Refresh is at the top right again, not while signing, sending or making */
   .root.hasbar:has(main .ctpage.mk,main .bd.sg,main .bd.mk,main .bdhd) main{padding-bottom:16px}
   .root.hasbar:has(main .bd.sg,main .bd.mk,main .bdhd) main{padding-bottom:0}
 }
@@ -566,3 +567,7 @@ a.obtn{text-decoration:none;display:inline-flex;align-items:center;justify-conte
 .hero{position:relative}
 .heroclose{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .hero:has(.heroclose) .t{padding-right:34px}
+/* Change 737: a contract that is made but not sent says so, big */
+.notsent{border-radius:14px;padding:16px 18px;margin:0 0 12px;background:#ffb23d;color:#1a2433;font-size:19px;line-height:1.35;font-weight:600}.notsent strong{display:block;font-size:26px;font-weight:800;letter-spacing:.02em}
+.bdnot{margin:0;border-radius:12px;padding:10px 14px;background:rgba(255,178,61,.18);border:2px solid #ffb23d;color:#ffb23d;font-size:16px;font-weight:700;line-height:1.4}
+.ctsent{border-radius:14px;padding:14px 18px;background:rgba(61,220,132,.16);border:2px solid #3ddc84;display:flex;flex-direction:column;gap:4px;font-size:15px}.ctsent strong{font-size:22px;color:#3ddc84}
